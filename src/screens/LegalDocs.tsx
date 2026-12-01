@@ -20,6 +20,7 @@ const TERMS: Record<"tr" | "en", Doc> = {
         "Hizmeti kullanarak bu şartları kabul etmiş olursunuz. Kabul etmiyorsanız Hizmeti kullanmayın.",
       ] },
       { h: "2. Hesap", p: [
+        "Hizmeti kullanmak için en az 16 yaşında olmanız gerekir. Hesap açarken bunu beyan edersiniz. 16 yaşından küçük olduğu anlaşılan kişilerin hesapları kapatılır ve verileri silinir. Hizmet çocuklara yönelik değildir.",
         "Hesabınızın güvenliğinden siz sorumlusunuz. Verdiğiniz bilgilerin doğru olması gerekir. Hesabınızı uygulama içinden \"Hesap\" bölümünden istediğiniz zaman silebilirsiniz; silme işlemi kalıcıdır (ayrıntılar için Gizlilik Politikası'na bakın).",
       ] },
       { h: "3. Planlar ve ödemeler", p: [
@@ -64,6 +65,7 @@ const TERMS: Record<"tr" | "en", Doc> = {
         "By using the Service you agree to these terms. If you do not agree, do not use the Service.",
       ] },
       { h: "2. Your account", p: [
+        "You must be at least 16 years old to use the Service. You confirm this when you create an account. Accounts of people found to be under 16 are closed and their data deleted. The Service is not directed to children.",
         "You are responsible for the security of your account and for providing accurate information. You can delete your account at any time from the \"Account\" section in the app; deletion is permanent (see the Privacy Policy for details).",
       ] },
       { h: "3. Plans and payments", p: [

@@ -5,7 +5,7 @@ import { supabase } from "../lib/supabase";
 import { tt, type Dict } from "../lib/i18n";
 import { isNativeApp } from "../lib/paddle";
 import { SHOT_MODE } from "../lib/shotMode";
-import { loadConsent, saveConsent, consentOk, consentAll, type Consent } from "../lib/consent";
+import { loadConsent, saveConsent, consentOk, consentAll, MIN_AGE, type Consent } from "../lib/consent";
 import { startNativeOAuth, signInWithAppleNative, appleSignInAvailable, type OAuthProvider } from "../lib/nativeAuth";
 
 // Bu ekran FireVibe'ın gerçek src/routes/auth.tsx dosyasındaki class'ları
@@ -106,7 +106,7 @@ export function AuthScreen(_props: { onOpenLegal?: () => void }) {
   // Giriş yöntemi ne olursa olsun (Google, Apple, e-posta, Demo) önce Koşullar + Gizlilik onayı gerekir.
   function guard(): boolean {
     if (consentOk(consent)) return true;
-    setError(tt({ tr: "Devam etmek için yukarıdaki kutuyu işaretle: Koşullar ve Gizlilik kabulü gerekli.", en: "To continue, tick the box above: accepting the Terms and Privacy Policy is required." }));
+    setError(tt({ tr: `Devam etmek için yukarıdaki kutuları işaretle: Koşullar ve Gizlilik kabulü ile ${MIN_AGE} yaş beyanı gerekli.`, en: `To continue, tick the boxes above: accepting the Terms and Privacy Policy and confirming you are ${MIN_AGE} or older is required.` }));
     setConsentShake(true);
     window.setTimeout(() => setConsentShake(false), 500);
     return false;
@@ -329,11 +329,22 @@ export function AuthScreen(_props: { onOpenLegal?: () => void }) {
                 <input
                   type="checkbox"
                   checked={consentAll(consent)}
-                  onChange={(e) => updateConsent({ terms: e.target.checked, privacy: e.target.checked, refund: e.target.checked })}
+                  onChange={(e) => updateConsent({ ...consent, terms: e.target.checked, privacy: e.target.checked, refund: e.target.checked })}
                 />
                 <span className="legal-box"><Check size={13} /></span>
                 <span className="legal-master-text">
                   {tt({ tr: "Kullanım Koşulları, Gizlilik ve İade Politikasını okudum, hepsini kabul ediyorum.", en: "I have read and accept the Terms of Use, Privacy and Refund Policies." })}
+                </span>
+              </label>
+              <label className="legal-master">
+                <input
+                  type="checkbox"
+                  checked={consent.age}
+                  onChange={(e) => updateConsent({ ...consent, age: e.target.checked })}
+                />
+                <span className="legal-box"><Check size={13} /></span>
+                <span className="legal-master-text">
+                  {tt({ tr: `${MIN_AGE} yaşından büyüğüm.`, en: `I am ${MIN_AGE} or older.` })}
                 </span>
               </label>
               <button type="button" className="legal-more" aria-expanded={consentOpen} onClick={() => setConsentOpen((v) => !v)}>
