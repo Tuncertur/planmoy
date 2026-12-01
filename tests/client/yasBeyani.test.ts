@@ -25,6 +25,12 @@ test("eski (v1) onay kaydı yaş beyanı yerine geçmez", () => {
   assert.doesNotMatch(consent, /planmoy-consent-v1"/);
 });
 
+test("kutu metni 16 yaşındakileri dışlamaz (\"en az 16\" ile aynı)", () => {
+  assert.match(auth, /yaşında veya daha büyüğüm/);
+  assert.match(auth, /or older/);
+  assert.doesNotMatch(auth, /yaşından büyüğüm/);
+});
+
 test("şartlarda TR ve EN yaş maddesi var", () => {
   assert.match(terms, /en az 16 yaşında/);
   assert.match(terms, /at least 16 years old/);

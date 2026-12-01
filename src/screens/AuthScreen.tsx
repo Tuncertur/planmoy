@@ -344,7 +344,7 @@ export function AuthScreen(_props: { onOpenLegal?: () => void }) {
                 />
                 <span className="legal-box"><Check size={13} /></span>
                 <span className="legal-master-text">
-                  {tt({ tr: `${MIN_AGE} yaşından büyüğüm.`, en: `I am ${MIN_AGE} or older.` })}
+                  {tt({ tr: `${MIN_AGE} yaşında veya daha büyüğüm.`, en: `I am ${MIN_AGE} or older.` })}
                 </span>
               </label>
               <button type="button" className="legal-more" aria-expanded={consentOpen} onClick={() => setConsentOpen((v) => !v)}>
