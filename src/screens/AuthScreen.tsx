@@ -5,7 +5,7 @@ import { supabase } from "../lib/supabase";
 import { tt, type Dict } from "../lib/i18n";
 import { isNativeApp } from "../lib/paddle";
 import { SHOT_MODE } from "../lib/shotMode";
-import { loadConsent, saveConsent, consentOk, consentAll, MIN_AGE, type Consent } from "../lib/consent";
+import { loadConsent, saveConsent, consentOk, consentAll, setAllDocs, MIN_AGE, type Consent } from "../lib/consent";
 import { startNativeOAuth, signInWithAppleNative, appleSignInAvailable, type OAuthProvider } from "../lib/nativeAuth";
 
 // Bu ekran FireVibe'ın gerçek src/routes/auth.tsx dosyasındaki class'ları
@@ -329,7 +329,7 @@ export function AuthScreen(_props: { onOpenLegal?: () => void }) {
                 <input
                   type="checkbox"
                   checked={consentAll(consent)}
-                  onChange={(e) => updateConsent({ ...consent, terms: e.target.checked, privacy: e.target.checked, refund: e.target.checked })}
+                  onChange={(e) => updateConsent(setAllDocs(consent, e.target.checked))}
                 />
                 <span className="legal-box"><Check size={13} /></span>
                 <span className="legal-master-text">

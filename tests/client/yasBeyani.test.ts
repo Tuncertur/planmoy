@@ -1,37 +1,42 @@
 // GDPR m.8 / COPPA: 16 yaş beyanı ayrı ve zorunlu; toplu belge kutusu onu işaretlemez.
-// consent.ts uzantısız import kullandığı için node:test doğrudan yükleyemez; kaynak denetlenir.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { MIN_AGE, CONSENT_KEY, parseConsent, consentOk, consentAll, setAllDocs, NO_CONSENT } from "../../src/lib/consentRules.ts";
 
-const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
-const consent = read("../../src/lib/consent.ts");
-const auth = read("../../src/screens/AuthScreen.tsx");
-const terms = read("../../src/screens/LegalDocs.tsx");
-
-test("yaş sınırı 16 ve girişte zorunlu", () => {
-  assert.match(consent, /export const MIN_AGE = 16;/);
-  assert.match(consent, /consentOk = \(c: Consent\) => c\.terms && c\.privacy && c\.age;/);
+test("yaş beyanı olmadan giriş engellenir", () => {
+  assert.equal(MIN_AGE, 16);
+  const belgeler = setAllDocs(NO_CONSENT, true);
+  assert.equal(consentOk(belgeler), false);
+  assert.equal(consentOk({ ...belgeler, age: true }), true);
 });
 
-test("toplu belge kutusu yaş beyanını kapsamaz", () => {
-  assert.match(consent, /consentAll = \(c: Consent\) => c\.terms && c\.privacy && c\.refund;/);
-  assert.match(auth, /updateConsent\(\{ \.\.\.consent, terms: e\.target\.checked, privacy: e\.target\.checked, refund: e\.target\.checked \}\)/);
-  assert.match(auth, /updateConsent\(\{ \.\.\.consent, age: e\.target\.checked \}\)/);
+test("toplu belge kutusu yaş beyanını değiştirmez", () => {
+  const yasli = { ...NO_CONSENT, age: true };
+  assert.equal(setAllDocs(yasli, true).age, true);
+  assert.equal(setAllDocs(yasli, false).age, true);
+  assert.equal(setAllDocs(NO_CONSENT, true).age, false);
+  assert.equal(consentAll(setAllDocs(NO_CONSENT, true)), true);
 });
 
-test("eski (v1) onay kaydı yaş beyanı yerine geçmez", () => {
-  assert.match(consent, /planmoy-consent-v2/);
-  assert.doesNotMatch(consent, /planmoy-consent-v1"/);
+test("iade onayı zorunlu değil", () => {
+  assert.equal(consentOk({ terms: true, privacy: true, refund: false, age: true }), true);
 });
 
-test("kutu metni 16 yaşındakileri dışlamaz (\"en az 16\" ile aynı)", () => {
+test("eski v1 kaydı yaş beyanı yerine geçmez; bozuk kayıt onay sayılmaz", () => {
+  assert.equal(CONSENT_KEY, "planmoy-consent-v2");
+  const v1 = JSON.stringify({ terms: true, privacy: true, refund: true });
+  assert.equal(consentOk(parseConsent(v1)), false);
+  assert.equal(consentOk(parseConsent("{bozuk")), false);
+  assert.equal(consentOk(parseConsent(null)), false);
+  assert.equal(consentOk(parseConsent(JSON.stringify({ terms: true, privacy: true, age: "true" }))), false);
+});
+
+test("kutu metni ve şartlar 'en az 16' ile tutarlı", () => {
+  const auth = readFileSync(new URL("../../src/screens/AuthScreen.tsx", import.meta.url), "utf8");
+  const terms = readFileSync(new URL("../../src/screens/LegalDocs.tsx", import.meta.url), "utf8");
   assert.match(auth, /yaşında veya daha büyüğüm/);
-  assert.match(auth, /or older/);
   assert.doesNotMatch(auth, /yaşından büyüğüm/);
-});
-
-test("şartlarda TR ve EN yaş maddesi var", () => {
   assert.match(terms, /en az 16 yaşında/);
   assert.match(terms, /at least 16 years old/);
 });
