@@ -1,25 +1,14 @@
 import { safeGet, safeSet } from "./safeStorage";
+import { CONSENT_KEY, parseConsent, type Consent } from "./consentRules";
 
-// Hukuki onaylar (Kullanım Koşulları, Gizlilik, İade). Gizlilik ve Koşullar
-// girişte zorunlu; İade bilgilendirme niteliğinde ve isteğe bağlı.
-export type Consent = { terms: boolean; privacy: boolean; refund: boolean };
-
-const KEY = "planmoy-consent-v1";
+// Hukuki onaylar (Kullanım Koşulları, Gizlilik, İade) ve yaş beyanı.
+// Gizlilik, Koşullar ve yaş beyanı (16+) girişte zorunlu; İade isteğe bağlı. Kurallar: consentRules.ts.
+export { MIN_AGE, consentOk, consentAll, setAllDocs, type Consent } from "./consentRules";
 
 export function loadConsent(): Consent {
-  const raw = safeGet(KEY);
-  if (!raw) return { terms: false, privacy: false, refund: false };
-  try {
-    const v = JSON.parse(raw) as Partial<Consent>;
-    return { terms: v.terms === true, privacy: v.privacy === true, refund: v.refund === true };
-  } catch {
-    return { terms: false, privacy: false, refund: false };
-  }
+  return parseConsent(safeGet(CONSENT_KEY));
 }
 
 export function saveConsent(c: Consent): void {
-  safeSet(KEY, JSON.stringify({ ...c, at: new Date().toISOString() }));
+  safeSet(CONSENT_KEY, JSON.stringify({ ...c, at: new Date().toISOString() }));
 }
-
-export const consentOk = (c: Consent) => c.terms && c.privacy;
-export const consentAll = (c: Consent) => c.terms && c.privacy && c.refund;
