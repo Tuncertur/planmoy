@@ -8,7 +8,9 @@ import { setInvoke } from "./fixtures/play-eski/supabase.ts";
 import { askAi } from "./fixtures/play-eski/ai.ts";
 import { aiErrorMessage } from "./fixtures/play-eski/aiMessage.ts";
 
-// index.ts'in kapı kapalıyken döndürdüğü gövde (aşağıdaki kaynak testi bu biçimi sabitler).
+// ÖNCEKİ SÖZLEŞME (main 472cf93, ilk dağıtılacak sürüm): kapı kapalıyken `{ok:false, reason, suggestion:null}`.
+// Bu dal (18+ alanı) oturumlu istekte `{ok:true, source:"rules"}` döner; o sözleşme
+// playEskiIstemciHandler.test.ts'te gerçek işleyiciyle sınanır. İki sürüm de eski istemcide hatasız olmalı.
 const kapaliYanit = (env: { enabled?: string; provider?: string }, adult: boolean) => {
   const g = aiGate(env, adult);
   assert.equal(g.open, false, "kayıtlı sağlayıcı yokken kapı açılamaz");
@@ -22,7 +24,7 @@ const ortamlar: Array<[string, { enabled?: string; provider?: string }, boolean]
 ];
 
 for (const [ad, env, adult] of ortamlar) {
-  test(`eski istemci kapalı yanıtı hatasız karşılar: ${ad}`, async () => {
+  test(`[472cf93 sözleşmesi] eski istemci kapalı yanıtı hatasız karşılar: ${ad}`, async () => {
     const body = kapaliYanit(env, adult);
     let cagri = 0;
     setInvoke(async (name) => { cagri++; assert.equal(name, "ai-suggest"); return { data: body, error: null }; });
