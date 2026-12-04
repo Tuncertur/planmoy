@@ -1,0 +1,81 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { handleSuggest, type SuggestDeps } from "./handler.ts";
+
+const user = { id: "00000000-0000-0000-0000-000000000001" }; // sentetik
+function deps(over: Partial<SuggestDeps> = {}, env: Record<string, string> = {}): SuggestDeps {
+  return { getUser: async () => user, env: (k) => env[k], now: () => new Date("2026-12-04T10:00:00Z"), ...over };
+}
+const post = (body?: unknown, auth = "Bearer sentetik") =>
+  new Request("http://yerel/ai-suggest", {
+    method: "POST",
+    headers: auth ? { Authorization: auth, "Content-Type": "application/json" } : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+
+// Dış istek gözcüsü: handler süresince global fetch çağrılırsa test düşer.
+async function fetchsiz<T>(fn: () => Promise<T>): Promise<T> {
+  const orig = globalThis.fetch;
+  let n = 0;
+  globalThis.fetch = (async () => { n++; throw new Error("dış istek yapılmamalı"); }) as typeof fetch;
+  try { const r = await fn(); assert.equal(n, 0, "fetch çağrıldı"); return r; } finally { globalThis.fetch = orig; }
+}
+
+test("Authorization yok → 401 no-auth", async () => {
+  const r = await fetchsiz(() => handleSuggest(post({}, ""), deps()));
+  assert.equal(r.status, 401);
+  assert.deepEqual(await r.json(), { ok: false, reason: "no-auth", suggestion: null });
+});
+
+test("geçersiz oturum → 401 invalid-session", async () => {
+  const r = await fetchsiz(() => handleSuggest(post({}), deps({ getUser: async () => null })));
+  assert.equal(r.status, 401);
+  assert.equal((await r.json()).reason, "invalid-session");
+});
+
+test("OPTIONS → CORS, GET → 405", async () => {
+  assert.equal((await handleSuggest(new Request("http://yerel/", { method: "OPTIONS" }), deps())).status, 200);
+  assert.equal((await handleSuggest(new Request("http://yerel/", { method: "GET" }), deps())).status, 405);
+});
+
+for (const env of [{}, { AI_ENABLED: "true" }, { AI_ENABLED: "true", AI_PROVIDER: "gemini" }, { AI_ENABLED: "true", AI_PROVIDER: "openai" }]) {
+  test(`oturumlu istek, env=${JSON.stringify(env)} → 200 kural önerisi, dış istek yok`, async () => {
+    const r = await fetchsiz(() => handleSuggest(post({ lang: "en", system: "s", prompt: "kişisel veri" }), deps({}, env)));
+    assert.equal(r.status, 200);
+    const b = await r.json();
+    assert.equal(b.ok, true);
+    assert.equal(b.source, "rules");
+    assert.equal(typeof b.suggestion, "string");
+    assert.ok(b.suggestion.length > 0);
+    assert.ok(!JSON.stringify(b).includes("kişisel veri"), "prompt yanıta sızmamalı");
+  });
+}
+
+test("gövde yok/bozuk → yine 200 kural önerisi (varsayılan dil)", async () => {
+  const bozuk = new Request("http://yerel/", { method: "POST", headers: { Authorization: "Bearer x" }, body: "{" });
+  const r = await fetchsiz(() => handleSuggest(bozuk, deps()));
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).source, "rules");
+});
+
+// Eski Play istemcisi (d796043 src/lib/ai.ts askAi) yanıtı şöyle yorumlar; mantık birebir:
+//   if (error) provider-error; if (!data.ok || !data.suggestion) {ok:false, reason}; else {ok:true, suggestion}
+// supabase-js 2xx dışını `error` olarak verir.
+async function eskiAskAi(r: Response) {
+  const data = await r.json();
+  if (r.status < 200 || r.status >= 300) return { ok: false as const, reason: "provider-error" };
+  if (!data.ok || !data.suggestion) return { ok: false as const, reason: data.reason ?? "empty" };
+  return { ok: true as const, suggestion: data.suggestion as string };
+}
+
+test("eski Play istemcisi yeni ok:true kural yanıtını öneri olarak gösterir (eski gövde: system/prompt/request_id)", async () => {
+  const r = await fetchsiz(() => handleSuggest(post({ system: "s", prompt: "p", request_id: "r1" }), deps()));
+  const sonuc = await eskiAskAi(r);
+  assert.equal(sonuc.ok, true);
+  if (sonuc.ok) assert.ok(sonuc.suggestion.length > 0);
+});
+
+test("eski Play istemcisi oturumsuz 401'i provider-error olarak ele alır (çökme yok)", async () => {
+  const r = await handleSuggest(post({}, ""), deps());
+  assert.deepEqual(await eskiAskAi(r), { ok: false, reason: "provider-error" });
+});

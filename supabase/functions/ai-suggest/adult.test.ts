@@ -57,10 +57,14 @@ test("kural tabanlı öneri: dile göre, belirlenimci, boş değil", () => {
   assert.ok(ruleSuggestion(undefined, t).length > 20);
 });
 
-test("index.ts: dış istek yok, karar decideMode ile, sağlayıcı dalı yine dış istek yapmaz", () => {
-  const src = readFileSync(new URL("./index.ts", import.meta.url), "utf8");
-  assert.match(src, /decideMode\(/);
-  assert.match(src, /ruleSuggestion\(/);
-  assert.doesNotMatch(src, /\bfetch\s*\(/);
-  assert.doesNotMatch(src, /generativelanguage|googleapis|GEMINI/);
+test("index.ts + handler.ts: dış istek yok, karar decideMode ile, index yalnız handleSuggest'e bağlar", () => {
+  const idx = readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+  const h = readFileSync(new URL("./handler.ts", import.meta.url), "utf8");
+  assert.match(idx, /handleSuggest\(/);
+  assert.match(h, /decideMode\(/);
+  assert.match(h, /ruleSuggestion\(/);
+  for (const src of [idx, h]) {
+    assert.doesNotMatch(src, /\bfetch\s*\(/);
+    assert.doesNotMatch(src, /generativelanguage|googleapis|GEMINI/);
+  }
 });

@@ -1,0 +1,36 @@
+// ai-suggest istek akışı (saf; Deno.serve ve supabase-js dışarıdan verilir → node --test ile sınanır).
+// Dış sağlayıcıya istek yapan HİÇBİR kod yok; kararı adult.ts verir.
+import { ageStatusFrom, decideMode, ruleSuggestion } from "./adult.ts";
+
+export const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+export type SuggestDeps = {
+  getUser: (authHeader: string) => Promise<{ id: string } | null>;
+  env: (key: string) => string | undefined;
+  now?: () => Date;
+};
+
+export async function handleSuggest(req: Request, deps: SuggestDeps): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  if (req.method !== "POST") return json({ ok: false, reason: "method-not-allowed" }, 405);
+
+  const authHeader = req.headers.get("Authorization");
+  if (!authHeader) return json({ ok: false, reason: "no-auth", suggestion: null }, 401);
+  const user = await deps.getUser(authHeader);
+  if (!user) return json({ ok: false, reason: "invalid-session", suggestion: null }, 401);
+
+  // 18+ alanı: karar SUNUCUDA. Yaş doğrulama kaynağı henüz yok, beyan doğrulama sayılmaz → "unknown".
+  // Gövdeden yalnız `lang` okunur; system/prompt (kullanıcı verisi) hiçbir yere iletilmez.
+  let lang: unknown = undefined;
+  try { lang = (await req.json())?.lang; } catch { /* gövde yok/bozuk: varsayılan dil */ }
+  const now = deps.now?.() ?? new Date();
+  const mode = decideMode({ enabled: deps.env("AI_ENABLED"), provider: deps.env("AI_PROVIDER") }, ageStatusFrom({}));
+  const reason = mode.kind === "rules" ? mode.reason : "ai-off"; // sağlayıcı bağdaştırıcısı yok
+  return json({ ok: true, suggestion: ruleSuggestion(lang, now), source: "rules", reason });
+}
