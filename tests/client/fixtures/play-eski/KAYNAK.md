@@ -1,0 +1,1 @@
+`ai.ts` ve `aiMessage.ts`, Play'deki derlemenin aday commit'lerinden (d82a9b4, 6457bb9, 826b959, d796043; dördünde bu iki dosya aynı) birebir alındı. Yalnız import yolları test saplamalarına çevrildi. Amaç: Gemini'siz `ai-suggest` yanıtını eski istemcinin hatasız karşıladığını göstermek (Y-G6 / Ç-11).
