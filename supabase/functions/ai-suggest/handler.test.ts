@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { handleSuggest, langFromHeader, MAX_BODY, type SuggestDeps } from "./handler.ts";
+import { handleSuggest, langFromHeader, MAX_BODY, readCapped, type SuggestDeps } from "./handler.ts";
 
 const user = { id: "00000000-0000-0000-0000-000000000001" }; // sentetik
 function deps(over: Partial<SuggestDeps> = {}, env: Record<string, string> = {}): SuggestDeps {
@@ -121,4 +121,25 @@ test("öneri metni 'yapay zekâ değil' etiketini taşır (eski istemci source a
   const en = await (await handleSuggest(post({ lang: "en" }), deps())).json();
   assert.match(tr.suggestion, /^Genel ipucu \(yapay zekâ değil\): /);
   assert.match(en.suggestion, /^General tip \(not AI\): /);
+});
+
+test("Content-Length yokken (akış gövdesi) okuma MAX_BODY'de kesilir, sonrası çekilmez", async () => {
+  let cekilen = 0;
+  const parca = new TextEncoder().encode("x".repeat(4096));
+  const akis = new ReadableStream<Uint8Array>({
+    pull(c) { cekilen++; if (cekilen > 1000) c.close(); else c.enqueue(parca); },
+  });
+  const req = new Request("http://yerel/", { method: "POST", headers: { Authorization: "Bearer x" }, body: akis, duplex: "half" } as RequestInit);
+  assert.equal(req.headers.get("Content-Length"), null);
+  const r = await handleSuggest(req, deps());
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).source, "rules");
+  assert.ok(cekilen <= Math.ceil(MAX_BODY / 4096) + 2, `çekilen parça: ${cekilen}`);
+});
+
+test("readCapped: sınır içi metni döner, sınır aşımında null", async () => {
+  const k = new Request("http://yerel/", { method: "POST", body: '{"lang":"en"}' });
+  assert.equal(await readCapped(k, 100), '{"lang":"en"}');
+  const b = new Request("http://yerel/", { method: "POST", body: "y".repeat(200) });
+  assert.equal(await readCapped(b, 100), null);
 });

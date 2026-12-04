@@ -20,6 +20,25 @@ export function langFromHeader(h: string | null): "tr" | "en" {
 
 export const MAX_BODY = 16_384;
 
+// Gövdeyi akıştan en çok `max` bayt okur; aşarsa akışı iptal eder ve null döner.
+export async function readCapped(req: Request, max: number): Promise<string | null> {
+  if (!req.body) return "";
+  const reader = req.body.getReader();
+  const parts: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > max) { await reader.cancel().catch(() => {}); return null; }
+    parts.push(value);
+  }
+  const all = new Uint8Array(total);
+  let o = 0;
+  for (const p of parts) { all.set(p, o); o += p.byteLength; }
+  return new TextDecoder().decode(all);
+}
+
 export type SuggestDeps = {
   getUser: (authHeader: string) => Promise<{ id: string } | null>;
   env: (key: string) => string | undefined;
@@ -42,8 +61,8 @@ export async function handleSuggest(req: Request, deps: SuggestDeps): Promise<Re
   const len = Number(req.headers.get("Content-Length") ?? "0");
   if (Number.isFinite(len) && len <= MAX_BODY) {
     try {
-      const text = await req.text();
-      if (text.length <= MAX_BODY) lang = JSON.parse(text)?.lang;
+      const text = await readCapped(req, MAX_BODY); // başlık yok/yanlışsa da en çok MAX_BODY bayt okunur
+      if (text !== null) lang = JSON.parse(text)?.lang;
     } catch { /* gövde yok/bozuk: varsayılan dil */ }
   }
   if (lang !== "tr" && lang !== "en") lang = langFromHeader(req.headers.get("Accept-Language"));
