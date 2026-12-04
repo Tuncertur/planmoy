@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { acceptSuggestion, isMissingColumn, loadPlanInput, pageAll, rowsToBusy, rowsToTasks, type PlanDb } from "../../src/lib/smartPlanData.ts";
+import { acceptSuggestion, isMissingColumn, loadPlanInput, pageAll, pgq, rowsToBusy, rowsToTasks, type PlanDb } from "../../src/lib/smartPlanData.ts";
 import { planDay, describe } from "../../src/lib/smartPlan.ts";
 
 const NOW = new Date(2026, 11, 4, 10, 5);
@@ -205,21 +205,28 @@ test("kabul: sunucu takvimi yeniden denetler; çakışma/geçmiş saat → confl
   }
 });
 
-test("pageAll: tüm sayfalar okunur, kısa sayfada durur; üst sınırda truncated; hata yayılır", async () => {
-  const rows = Array.from({ length: 23 }, (_, i) => ({ id: String(i) }));
+test("pageAll (keyset): sayfa son satırdan devam eder, okuma sırasında silinen satır kayıt atlatmaz", async () => {
+  let rows = Array.from({ length: 23 }, (_, i) => ({ id: String(i).padStart(2, "0") }));
   const seen: string[] = [];
-  const fetch = async (from: number, to: number) => (seen.push(`${from}-${to}`), { data: rows.slice(from, to + 1), error: null });
+  const fetch = async (after: Record<string, unknown> | null, limit: number) => {
+    seen.push(`${after?.id ?? "-"}/${limit}`);
+    const page = rows.filter((r) => !after || r.id > (after.id as string)).slice(0, limit);
+    if (after?.id === "09") rows = rows.filter((r) => r.id !== "03"); // ilk sayfadaki bir görev arada tamamlandı
+    return { data: page, error: null };
+  };
   const all = await pageAll(fetch, 10, 100);
-  assert.equal(all.data?.length, 23);
+  assert.deepEqual(all.data?.map((r) => r.id), Array.from({ length: 23 }, (_, i) => String(i).padStart(2, "0")));
   assert.ok(!all.truncated);
-  assert.deepEqual(seen, ["0-9", "10-19", "20-29"]);
+  assert.deepEqual(seen, ["-/10", "09/10", "19/10"]);
+  rows = Array.from({ length: 23 }, (_, i) => ({ id: String(i).padStart(2, "0") }));
   const capped = await pageAll(fetch, 10, 20);
-  assert.equal(capped.data?.length, 20);
-  assert.equal(capped.truncated, true);
-  const exact = await pageAll(async (f, t) => ({ data: rows.slice(0, 20).slice(f, t + 1), error: null }), 10, 100);
+  assert.ok(capped.data?.length === 20 && capped.truncated === true);
+  const exact = await pageAll(async (a, l) => ({ data: rows.slice(0, 20).filter((r) => !a || r.id > (a.id as string)).slice(0, l), error: null }), 10, 100);
   assert.ok(exact.data?.length === 20 && !exact.truncated);
-  const bad = await pageAll(async (f) => (f === 10 ? { data: null, error: { message: "ağ" } } : { data: rows.slice(0, 10), error: null }), 10, 100);
+  const bad = await pageAll(async (a) => (a ? { data: null, error: { message: "ağ" } } : { data: rows.slice(0, 10), error: null }), 10, 100);
   assert.equal(bad.data, null);
+  assert.equal(pgq('2026-12-04T10:00:00+00:00'), '"2026-12-04T10:00:00+00:00"');
+  assert.equal(pgq('a"b\\c'), '"a\\"b\\\\c"');
 });
 
 test("yakın tarihli ama bloğu bitmiş plan yeniden planlanır; süren plan dolu kalır", async () => {

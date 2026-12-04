@@ -48,24 +48,31 @@ type Res = { data: Row[] | null; error: { code?: string; message?: string } | nu
 export const MAX_TASK_ROWS = 5000;
 
 /**
- * Sayfalı okuma: kısa sayfa gelene ya da maxRows dolana kadar okur. maxRows dolduysa truncated=true
- * (arayüz bunu söyler; sessizce görev düşmez). Herhangi bir sayfa hata verirse hata döner.
+ * Anahtar (keyset) sayfalı okuma: her sayfa bir önceki sayfanın SON satırından sonrasını ister (ofset yok),
+ * böylece okuma sırasında silinen/tamamlanan bir satır sonraki sayfadan kayıt atlatmaz. Kısa sayfa gelene ya da
+ * maxRows dolana kadar okur; dolduysa truncated=true (arayüz söyler). Herhangi bir sayfa hata verirse hata döner.
  */
 export async function pageAll(
-  fetchPage: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: { code?: string; message?: string } | null }>,
+  fetchPage: (after: Row | null, limit: number) => PromiseLike<{ data: unknown[] | null; error: { code?: string; message?: string } | null }>,
   pageSize = PLAN_ROW_LIMIT,
   maxRows = MAX_TASK_ROWS,
 ): Promise<Res> {
   const out: Row[] = [];
-  for (let from = 0; from < maxRows; from += pageSize) {
-    const r = await fetchPage(from, Math.min(from + pageSize, maxRows) - 1);
+  let after: Row | null = null;
+  while (out.length < maxRows) {
+    const want = Math.min(pageSize, maxRows - out.length);
+    const r = await fetchPage(after, want);
     if (r.error) return { data: null, error: r.error };
     const rows = (r.data ?? []) as Row[];
     out.push(...rows);
-    if (rows.length < Math.min(pageSize, maxRows - from)) return { data: out, error: null };
+    if (rows.length < want) return { data: out, error: null };
+    after = rows[rows.length - 1];
   }
   return { data: out, error: null, truncated: true };
 }
+
+/** PostgREST or() içinde güvenli değer: çift tırnaklı, içteki tırnak/ters eğik çizgi kaçışlı. */
+export const pgq = (v: unknown) => `"${String(v).replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 export type PlanDb = {
   /** Planlanacak açık görevler: plan sütunlarıyla yalnız planned_start boş olanlar; sütunsuz tüm açık görevler. */
   loadTasks(userId: string, withPlanColumns: boolean): Promise<Res>;

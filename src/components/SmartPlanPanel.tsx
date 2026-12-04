@@ -3,7 +3,7 @@ import { CalendarPlus, CheckCircle2, Clock, RefreshCw, X } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { getActiveLang, tt } from "../lib/i18n";
 import { describe, planDay, type NoSlot, type PlanResult, type Suggestion } from "../lib/smartPlan";
-import { acceptSuggestion, loadPlanInput, pageAll, PLAN_ROW_LIMIT, type PlanDb } from "../lib/smartPlanData";
+import { acceptSuggestion, loadPlanInput, pageAll, pgq, PLAN_ROW_LIMIT, type PlanDb } from "../lib/smartPlanData";
 
 // Akıllı Plan (Y-G6): sağlayıcısız, cihazda hesaplanır; herkes için (yaş/AI tercihinden bağımsız) çalışır.
 // Takvime yazma yalnız kullanıcı "Takvime ekle"ye bastığında.
@@ -15,22 +15,27 @@ export const supabasePlanDb = (): PlanDb => ({
   loadTasks: async (userId, withPlan) => {
     const cols = withPlan ? TASK_COLS_PLAN : TASK_COLS_BASE;
     // Tüm planlanacak görevler sayfa sayfa okunur (kararlı sıra: id); öncelik/son tarih sıralamasını planlayıcı yapar.
-    return pageAll((from, to) => {
+    return pageAll((after, limit) => {
       const q = supabase.from("tasks").select(cols).eq("user_id", userId).eq("completed", false);
-      return (withPlan ? q.is("planned_start", null) : q).order("id", { ascending: true }).range(from, to);
+      const q2 = withPlan ? q.is("planned_start", null) : q;
+      return (after ? q2.gt("id", after.id as string) : q2).order("id", { ascending: true }).limit(limit);
     });
   },
   loadStalePlanned: async (userId, beforeIso) => {
     // En yakın zamanda kaçırılanlar önce.
-    return pageAll((from, to) =>
-      supabase.from("tasks").select(TASK_COLS_PLAN).eq("user_id", userId).eq("completed", false)
-        .lt("planned_start", beforeIso).order("planned_start", { ascending: false }).order("id", { ascending: true }).range(from, to));
+    return pageAll((after, limit) => {
+      const q = supabase.from("tasks").select(TASK_COLS_PLAN).eq("user_id", userId).eq("completed", false).lt("planned_start", beforeIso);
+      const k = after ? q.or(`planned_start.lt.${pgq(after.planned_start)},and(planned_start.eq.${pgq(after.planned_start)},id.gt.${pgq(after.id)})`) : q;
+      return k.order("planned_start", { ascending: false }).order("id", { ascending: true }).limit(limit);
+    });
   },
   loadPlannedTasks: async (userId, sinceIso) => {
     // Sayfalı: bitmiş bloklar çok olsa da ilerideki planlar okunur.
-    return pageAll((from, to) =>
-      supabase.from("tasks").select(TASK_COLS_PLAN).eq("user_id", userId).eq("completed", false)
-        .gte("planned_start", sinceIso).order("planned_start", { ascending: true }).order("id", { ascending: true }).range(from, to));
+    return pageAll((after, limit) => {
+      const q = supabase.from("tasks").select(TASK_COLS_PLAN).eq("user_id", userId).eq("completed", false).gte("planned_start", sinceIso);
+      const k = after ? q.or(`planned_start.gt.${pgq(after.planned_start)},and(planned_start.eq.${pgq(after.planned_start)},id.gt.${pgq(after.id)})`) : q;
+      return k.order("planned_start", { ascending: true }).order("id", { ascending: true }).limit(limit);
+    });
   },
   loadAppointments: async (userId, nowIso, to) =>
     await supabase.from("appointments").select("starts_at, ends_at, status").eq("owner_id", userId).gte("ends_at", nowIso).lte("starts_at", to)
