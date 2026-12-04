@@ -44,7 +44,8 @@ export type NoSlot = {
   title: string;
   durationMin: number;
   dueAt: Date;
-  freeMinBeforeDue: number; // son tarihe kadar bulunabilen en uzun boşluk
+  freeMinBeforeDue: number; // aranan dönemde bulunabilen en uzun boşluk
+  searchedUntil?: Date; // takvim yalnız buraya kadar biliniyordu (son tarih daha ileride): sonuç son tarihe kadar DEĞİL
 };
 
 export type PlanResult =
@@ -170,7 +171,9 @@ export function planDay(tasks: PlanTask[], busyIn: Busy[], now: Date, opts: Plan
       items.push(placed);
       busy.push({ start: placed.start, end: placed.end }); // aynı boşluğu iki göreve verme
     } else {
-      items.push({ kind: "no-slot", taskId: c.t.id, title: c.t.title, durationMin: c.dur, dueAt: c.due, freeMinBeforeDue: Math.floor(longest) });
+      const ns: NoSlot = { kind: "no-slot", taskId: c.t.id, title: c.t.title, durationMin: c.dur, dueAt: c.due, freeMinBeforeDue: Math.floor(longest) };
+      if (searchEnd < c.due) ns.searchedUntil = searchEnd;
+      items.push(ns);
     }
   }
   return { status: "ok", items };
@@ -203,6 +206,12 @@ function hhmm(d: Date, lang: "tr" | "en"): string {
   return lang === "tr" ? `${h}.${m}` : `${h}:${m}`;
 }
 
+function ddmm(d: Date, lang: "tr" | "en"): string {
+  const dd = String(d.getDate()).padStart(2, "0");
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  return lang === "tr" ? `${dd}.${mm}` : `${mm}/${dd}`;
+}
+
 function cap(s: string) {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
@@ -214,6 +223,13 @@ export function describe(item: Suggestion | NoSlot, now: Date, lang: "tr" | "en"
     return lang === "tr"
       ? `${cap(due)} teslim edilecek ${item.durationMin} dakikalık “${item.title}” için ${when} ${hhmm(item.start, lang)} boş.`
       : `For “${item.title}” (${item.durationMin} min, due ${due}), ${when} at ${hhmm(item.start, lang)} is free.`;
+  }
+  if (item.searchedUntil) {
+    const until = ddmm(item.searchedUntil, lang);
+    const dueD = ddmm(item.dueAt, lang);
+    return lang === "tr"
+      ? `“${item.title}” için takviminin okunabildiği ${until} tarihine kadar ${item.durationMin} dakikalık boşluk yok (en uzun boşluk ${item.freeMinBeforeDue} dk). Son tarih daha ileride (${dueD}); sonraki günler için henüz öneri yok.`
+      : `No ${item.durationMin}-minute gap for “${item.title}” through ${until}, as far as your calendar was read (longest gap ${item.freeMinBeforeDue} min). It's due later (${dueD}); no suggestion for the later days yet.`;
   }
   return lang === "tr"
     ? `“${item.title}” için ${due} son tarihe kadar ${item.durationMin} dakikalık boşluk yok (en uzun boşluk ${item.freeMinBeforeDue} dk). Süreyi bölmeyi ya da son tarihi kaydırmayı düşün.`
@@ -230,6 +246,7 @@ export type ExplainOption = {
   urgent?: boolean;
   movedPastConflict?: boolean;
   freeMinBeforeDue?: number;
+  searchedUntilInMin?: number; // varsa: boşluk yalnız buraya kadar arandı, son tarihe kadar değil
 };
 
 export function toExplainOptions(items: Array<Suggestion | NoSlot>, now: Date): ExplainOption[] {
@@ -237,6 +254,12 @@ export function toExplainOptions(items: Array<Suggestion | NoSlot>, now: Date): 
   return items.map((i) =>
     i.kind === "slot"
       ? { kind: "slot", durationMin: i.durationMin, startsInMin: rel(i.start), dueInMin: rel(i.dueAt), urgent: i.urgent, movedPastConflict: i.movedPastConflict }
-      : { kind: "no-slot", durationMin: i.durationMin, dueInMin: rel(i.dueAt), freeMinBeforeDue: i.freeMinBeforeDue },
+      : {
+          kind: "no-slot",
+          durationMin: i.durationMin,
+          dueInMin: rel(i.dueAt),
+          freeMinBeforeDue: i.freeMinBeforeDue,
+          ...(i.searchedUntil ? { searchedUntilInMin: rel(i.searchedUntil) } : {}),
+        },
   );
 }

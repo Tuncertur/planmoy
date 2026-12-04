@@ -138,3 +138,11 @@ test("index.ts: sağlayıcı bağlanmadı, yaş kaynağı boş", async () => {
   assert.match(src, /getAgeRecord: async \(\) => \(\{\}\)/);
   assert.doesNotMatch(src, /import[^;]*openai\.ts/);
 });
+
+test("searchedUntilInMin: yalnız no-slot ve sayı; modele 'son tarihe kadar deme' kuralı", () => {
+  const ns = { kind: "no-slot", durationMin: 60, dueInMin: 3000, freeMinBeforeDue: 0, searchedUntilInMin: 2000 };
+  assert.ok(parseExplainRequest({ lang: "tr", options: [ns] }));
+  assert.equal(parseExplainRequest({ lang: "tr", options: [{ ...OPT, searchedUntilInMin: 10 }] }), null);
+  assert.equal(parseExplainRequest({ lang: "tr", options: [{ ...ns, searchedUntilInMin: "2000" }] }), null);
+  assert.match(buildMessages(parseExplainRequest({ lang: "en", options: [ns] })!)[0].content, /searchedUntilInMin/);
+});

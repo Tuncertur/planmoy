@@ -16,10 +16,11 @@ export type ExplainOption = {
   urgent?: boolean;
   movedPastConflict?: boolean;
   freeMinBeforeDue?: number;
+  searchedUntilInMin?: number;
 };
 export type ExplainRequest = { lang: "tr" | "en"; options: ExplainOption[] };
 
-const OPT_KEYS = new Set(["kind", "durationMin", "startsInMin", "dueInMin", "urgent", "movedPastConflict", "freeMinBeforeDue"]);
+const OPT_KEYS = new Set(["kind", "durationMin", "startsInMin", "dueInMin", "urgent", "movedPastConflict", "freeMinBeforeDue", "searchedUntilInMin"]);
 const int = (v: unknown, lo: number, hi: number) => typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi;
 const WEEK = 60 * 24 * 14;
 
@@ -39,6 +40,7 @@ export function parseExplainRequest(body: unknown): ExplainRequest | null {
     if (!int(r.durationMin, 5, 720) || !int(r.dueInMin, -WEEK, WEEK)) return null;
     if (r.startsInMin !== undefined && !int(r.startsInMin, 0, WEEK)) return null;
     if (r.freeMinBeforeDue !== undefined && !int(r.freeMinBeforeDue, 0, 720)) return null;
+    if (r.searchedUntilInMin !== undefined && (r.kind !== "no-slot" || !int(r.searchedUntilInMin, 0, WEEK))) return null;
     for (const k of ["urgent", "movedPastConflict"]) if (r[k] !== undefined && typeof r[k] !== "boolean") return null;
     if (r.kind === "slot" && r.startsInMin === undefined) return null;
     options.push({ ...(r as ExplainOption) });
@@ -72,8 +74,8 @@ export type ChatMessage = { role: "system" | "user"; content: string };
 export function buildMessages(req: ExplainRequest): ChatMessage[] {
   const sys =
     req.lang === "tr"
-      ? "Sen PLANMOY'un plan açıklayıcısısın. Sana verilen seçenekleri PLANMOY hesapladı. Yalnız bunları kısa ve sade Türkçe ile açıkla; yeni saat, görev ya da tavsiye ekleme; tıbbi, hukuki veya finansal yorum yapma. En fazla 3 cümle."
-      : "You explain plans computed by PLANMOY. Explain only the given options in short, plain English; do not add new times, tasks or advice; no medical, legal or financial commentary. At most 3 sentences.";
+      ? "Sen PLANMOY'un plan açıklayıcısısın. Sana verilen seçenekleri PLANMOY hesapladı. Yalnız bunları kısa ve sade Türkçe ile açıkla; yeni saat, görev ya da tavsiye ekleme; searchedUntilInMin varsa boşluk yalnız o ana kadar arandı, son tarihe kadar boşluk olmadığını söyleme; tıbbi, hukuki veya finansal yorum yapma. En fazla 3 cümle."
+      : "You explain plans computed by PLANMOY. Explain only the given options in short, plain English; do not add new times, tasks or advice; if searchedUntilInMin is present the search only reached that point, so do not say there is no gap before the deadline; no medical, legal or financial commentary. At most 3 sentences.";
   return [
     { role: "system", content: sys },
     { role: "user", content: JSON.stringify({ options: req.options }) },

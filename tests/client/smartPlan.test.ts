@@ -140,3 +140,16 @@ test("knownUntil: takvim verisinin ötesine öneri verilmez (son tarih daha iler
   const r2 = planDay([task({ id: "a", durationMin: 60, dueAt: at(28, 18) })], [{ start: at(4, 9), end: at(6, 21) }], NOW, { knownUntil: at(8, 0) });
   assert.equal(r2.items[0].kind === "slot" && r2.items[0].start.getTime(), at(7, 9).getTime());
 });
+
+test("knownUntil son tarihten önceyse metin 'son tarihe kadar yok' DEMEZ, aranan sınırı söyler", () => {
+  const r = planDay([task({ id: "a", durationMin: 60, dueAt: at(28, 18) })], [{ start: at(4, 9), end: at(6, 21) }], NOW, { knownUntil: at(6, 23) });
+  const s = r.items[0];
+  assert.ok(s.kind === "no-slot" && s.searchedUntil?.getTime() === at(6, 23).getTime());
+  const tr = describe(s, NOW, "tr");
+  assert.doesNotMatch(tr, /son tarihe kadar/);
+  assert.match(tr, /06\.12 tarihine kadar .*Son tarih daha ileride \(28\.12\)/);
+  assert.doesNotMatch(describe(s, NOW, "en"), /before it's due/);
+  assert.ok((toExplainOptions(r.items, NOW)[0].searchedUntilInMin ?? 0) > 0);
+  const full = planDay([task({ id: "a", durationMin: 90, dueAt: at(4, 20) })], [{ start: at(4, 10), end: at(4, 21) }], NOW, { knownUntil: at(18, 0) }).items[0];
+  assert.ok(full.kind === "no-slot" && full.searchedUntil === undefined, "son tarihe kadar arandıysa işaret yok");
+});

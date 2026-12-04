@@ -734,6 +734,7 @@ function TasksInline({ userId }: { userId: string }) {
   const [durationMin, setDurationMin] = useState("");
   const [dueAt, setDueAt] = useState("");
   const [planFields, setPlanFields] = useState(false);
+  const [saving, setSaving] = useState(false); // kayıt sürerken form kilitli: gönderimden sonra girilen değer silinmez
   const [newCategory, setNewCategory] = useState<(typeof taskCategories)[number]>("Kişisel görevler");
   const [filter, setFilter] = useState<TaskPeriod>("today");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
@@ -757,14 +758,16 @@ function TasksInline({ userId }: { userId: string }) {
 
   async function add(e: React.FormEvent) {
     e.preventDefault();
-    if (!draft.trim()) return;
+    if (saving || !draft.trim()) return;
     const base = { title: draft.trim(), user_id: userId, category: newCategory, period: filter };
     // Akıllı Plan alanları (0037): girilen değer HER ZAMAN gönderilir; hiçbir koşulda sessizce düşürülmez.
     // Veritabanı kabul etmezse kayıt başarısız olur ve taslak + alanlar formda kalır.
     const plan: Record<string, unknown> = {};
     if (durationMin) plan.duration_min = Number(durationMin);
     if (dueAt) plan.due_at = new Date(dueAt).toISOString();
+    setSaving(true);
     const { error } = await supabase.from("tasks").insert({ ...base, ...plan });
+    setSaving(false);
     if (error) return; // kaydedilemedi: taslak ve alanlar formda kalır
     setDraft("");
     setDurationMin("");
@@ -787,29 +790,29 @@ function TasksInline({ userId }: { userId: string }) {
       <PanelHeading eyebrow={tt({ tr: "Yapılacaklar", en: "Tasks" })} title={tt({ tr: "Bugünün küçük adımları", en: "Today's small steps" })} />
 
       <div className="task-filter">
-        <button className={filter === "today" ? "selected" : ""} onClick={() => setFilter("today")}>{tt({ tr: "Bugün", en: "Today" })}</button>
-        <button className={filter === "week" ? "selected" : ""} onClick={() => setFilter("week")}>{tt({ tr: "Hafta", en: "Week" })}</button>
-        <button className={filter === "month" ? "selected" : ""} onClick={() => setFilter("month")}>{tt({ tr: "Ay", en: "Month" })}</button>
+        <button className={filter === "today" ? "selected" : ""} onClick={() => setFilter("today")} disabled={saving}>{tt({ tr: "Bugün", en: "Today" })}</button>
+        <button className={filter === "week" ? "selected" : ""} onClick={() => setFilter("week")} disabled={saving}>{tt({ tr: "Hafta", en: "Week" })}</button>
+        <button className={filter === "month" ? "selected" : ""} onClick={() => setFilter("month")} disabled={saving}>{tt({ tr: "Ay", en: "Month" })}</button>
       </div>
 
       <form onSubmit={add} className="inline-add">
-        <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={tt({ tr: "Yeni görev ekle", en: "Add a new task" })} />
-        <select value={newCategory} onChange={(e) => setNewCategory(e.target.value as (typeof taskCategories)[number])}>
+        <input value={draft} disabled={saving} onChange={(e) => setDraft(e.target.value)} placeholder={tt({ tr: "Yeni görev ekle", en: "Add a new task" })} />
+        <select value={newCategory} disabled={saving} onChange={(e) => setNewCategory(e.target.value as (typeof taskCategories)[number])}>
           {taskCategories.map((c) => <option key={c}>{c}</option>)}
         </select>
-        <button aria-label="Görev ekle"><Plus size={17} /></button>
+        <button aria-label="Görev ekle" disabled={saving}><Plus size={17} /></button>
       </form>
       {planFields && <div className="task-controls">
         <label>
           {tt({ tr: "Süre", en: "Duration" })}
-          <select value={durationMin} onChange={(e) => setDurationMin(e.target.value)}>
+          <select value={durationMin} disabled={saving} onChange={(e) => setDurationMin(e.target.value)}>
             <option value="">{tt({ tr: "Belirtilmedi", en: "Not set" })}</option>
             {[15, 30, 45, 60, 90, 120].map((m) => <option key={m} value={m}>{m} {tt({ tr: "dk", en: "min" })}</option>)}
           </select>
         </label>
         <label>
           {tt({ tr: "Son tarih", en: "Deadline" })}
-          <input type="datetime-local" value={dueAt} onChange={(e) => setDueAt(e.target.value)} />
+          <input type="datetime-local" value={dueAt} disabled={saving} onChange={(e) => setDueAt(e.target.value)} />
         </label>
       </div>}
 
