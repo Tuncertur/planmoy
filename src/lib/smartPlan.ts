@@ -201,7 +201,8 @@ function dayWord(d: Date, now: Date, lang: "tr" | "en"): string {
   if (sameDay(d, tomorrow)) return lang === "tr" ? "yarın" : "tomorrow";
   const tr = ["pazar", "pazartesi", "salı", "çarşamba", "perşembe", "cuma", "cumartesi"];
   const en = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-  return (lang === "tr" ? tr : en)[d.getDay()];
+  // Ufuk 14 gün: aynı hafta günü iki tarihe denk gelebilir, bu yüzden tarih de yazılır.
+  return `${(lang === "tr" ? tr : en)[d.getDay()]} ${ddmm(d, lang)}`;
 }
 
 function hhmm(d: Date, lang: "tr" | "en"): string {

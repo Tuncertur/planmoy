@@ -166,3 +166,11 @@ test("son tarihi geçmiş görevler kotayı doldurmaz: boşluk bulunan görev ö
 test("açık görevlerin hepsi planlıysa 'görev yok' değil all-planned", () => {
   assert.deepEqual(planDay([task({ id: "p", durationMin: 30, plannedStart: at(4, 12) })], [], NOW), { status: "all-planned", items: [] });
 });
+
+test("bugün/yarın dışındaki gün tarihle yazılır (aynı hafta günü iki tarihe karışmaz)", () => {
+  const r = planDay([task({ id: "a", durationMin: 60, dueAt: at(28, 18) })], [{ start: at(4, 9), end: at(6, 21) }], NOW, { knownUntil: at(20, 0) });
+  const s = r.items[0];
+  assert.ok(s.kind === "slot");
+  assert.match(describe(s, NOW, "tr"), /pazartesi 07\.12 09\.00 boş/);
+  assert.match(describe(s, NOW, "en"), /Monday 12\/07 at 09:00/);
+});
