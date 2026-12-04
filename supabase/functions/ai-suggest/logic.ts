@@ -40,3 +40,33 @@ export function adultFromAttestation(row: unknown, readError: unknown = null): b
   const v = (row as { min_age?: unknown }).min_age;
   return typeof v === "number" && Number.isInteger(v) && v >= ADULT_AGE;
 }
+
+export type SuggestDeps = {
+  env: { enabled?: string | null; provider?: string | null };
+  /** Doğrulanmış oturumun kullanıcı kimliği; oturum yoksa/geçersizse null. */
+  userId: string | null;
+  /** Kullanıcının kendi oturumuyla yaş beyanı kaydını okur (RLS). */
+  readAttestation(userId: string): Promise<{ data: unknown; error: unknown }>;
+  registered?: readonly string[];
+};
+export type SuggestResult = { status: number; body: { ok: false; reason: string; suggestion: null } };
+
+/**
+ * İstek akışının tamamı (oturum → yaş kaydı → kapı), ağ/DB dışarıdan verilerek test edilir.
+ * Kayıt okunurken hata fırlatılsa da kapı kapalı kalır. Kayıtlı bağdaştırıcı olmadığı için
+ * kapı açılsa bile dış istek yapılmaz ("ai-off").
+ */
+export async function handleSuggest(d: SuggestDeps): Promise<SuggestResult> {
+  const out = (reason: string, status = 200): SuggestResult => ({ status, body: { ok: false, reason, suggestion: null } });
+  if (!d.userId) return out("invalid-session", 401);
+  let adultVerified = false;
+  try {
+    const { data, error } = await d.readAttestation(d.userId);
+    adultVerified = adultFromAttestation(data, error);
+  } catch {
+    adultVerified = false;
+  }
+  const gate = aiGate(d.env, adultVerified, d.registered ?? REGISTERED_PROVIDERS);
+  if (!gate.open) return out(gate.reason);
+  return out("ai-off");
+}
