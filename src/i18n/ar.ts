@@ -14,6 +14,7 @@ const t: Record<string, string> = {
   "The task couldn't be saved; what you typed is still in the form. Please try again.": "تعذّر حفظ المهمة؛ ما كتبته لا يزال في النموذج. حاول مرة أخرى.",
   "All your open tasks are already planned in your calendar. Add a new task to see a time suggestion here.": "جميع مهامك المفتوحة مخطط لها بالفعل في تقويمك. أضف مهمة جديدة لترى هنا اقتراحًا للوقت.",
   "You have no open tasks to plan. Add tasks with a duration and deadline to see time suggestions here.": "ليست لديك مهام مفتوحة لتخطيطها. أضف مهام بمدة وموعد نهائي لترى اقتراحات للوقت هنا.",
+  "You have open tasks whose planned time has passed. Mark them done in Tasks or add a new task to see a new time suggestion here.": "لديك مهام مفتوحة انقضى وقتها المخطط. ضع علامة عليها كمكتملة في المهام أو أضف مهمة جديدة لترى هنا اقتراحًا جديدًا للوقت.",
   "Not set": "غير محدد",
   "Deadline": "الموعد النهائي",
   "Smart Plan works out free time, task durations and deadlines on your device; nothing is sent to an outside AI service. Your calendar only changes when you accept.": "تحسب الخطة الذكية الأوقات المتاحة ومدد المهام والمواعيد النهائية على جهازك؛ ولا يُرسل أي شيء إلى خدمة ذكاء اصطناعي خارجية. لا يتغير تقويمك إلا إذا وافقت.",

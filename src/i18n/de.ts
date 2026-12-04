@@ -14,6 +14,7 @@ const t: Record<string, string> = {
   "The task couldn't be saved; what you typed is still in the form. Please try again.": "Die Aufgabe konnte nicht gespeichert werden; deine Eingaben sind noch im Formular. Bitte versuche es erneut.",
   "All your open tasks are already planned in your calendar. Add a new task to see a time suggestion here.": "Alle deine offenen Aufgaben sind bereits im Kalender eingeplant. Füge eine neue Aufgabe hinzu, um hier einen Zeitvorschlag zu sehen.",
   "You have no open tasks to plan. Add tasks with a duration and deadline to see time suggestions here.": "Du hast keine offenen Aufgaben zum Planen. Füge Aufgaben mit Dauer und Frist hinzu, um hier Zeitvorschläge zu sehen.",
+  "You have open tasks whose planned time has passed. Mark them done in Tasks or add a new task to see a new time suggestion here.": "Du hast offene Aufgaben, deren geplante Zeit vorbei ist. Markiere sie unter Aufgaben als erledigt oder füge eine neue Aufgabe hinzu, um hier einen neuen Zeitvorschlag zu sehen.",
   "Not set": "Nicht festgelegt",
   "Deadline": "Frist",
   "Smart Plan works out free time, task durations and deadlines on your device; nothing is sent to an outside AI service. Your calendar only changes when you accept.": "Der Smarte Plan berechnet freie Zeiten, Aufgabendauern und Fristen auf deinem Gerät; es werden keine Daten an einen externen KI-Dienst gesendet. Dein Kalender ändert sich nur, wenn du zustimmst.",

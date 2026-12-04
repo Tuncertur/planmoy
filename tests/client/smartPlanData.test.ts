@@ -22,6 +22,7 @@ function fakeDb(opts: { planColumns: boolean; tasksError?: boolean; apptError?: 
         error: null,
       };
     },
+    countStalePlanned: async () => (calls.push("stale"), { count: 2, error: null }),
     loadPlannedTasks: async (_u, since) => (calls.push(`planned>=${since}`), { data: [], error: null }),
     loadAppointments: async (_u, nowIso) => (calls.push(`appts>=${nowIso}`), opts.apptError ? { data: null, error: { message: "zaman aşımı" } } : { data: [{ starts_at: iso(4, 10), ends_at: iso(4, 15), status: "confirmed" }, { starts_at: iso(4, 15), ends_at: iso(4, 18), status: "cancelled" }], error: null }),
     loadEvents: async () => (calls.push("events"), { data: [], error: null }),
@@ -175,4 +176,17 @@ test("görev sorgusu bitmiş eski planları dışlar: since = şimdi − 720 dk"
   const { db, calls } = fakeDb({ planColumns: true });
   await loadPlanInput(db, "u1", NOW);
   assert.ok(calls.includes(`planned>=${new Date(NOW.getTime() - 720 * 60_000).toISOString()}`));
+});
+
+test("planlanacak ve takvimi dolduran görev yoksa zamanı geçmiş planlılar sayılır (yanlış 'görev yok' yok)", async () => {
+  const { db, calls } = fakeDb({ planColumns: true });
+  db.loadTasks = async () => ({ data: [], error: null });
+  const input = await loadPlanInput(db, "u1", NOW);
+  assert.ok(input.ok && input.stalePlanned === 2 && planDay(input.tasks, input.busy, NOW).status === "no-tasks");
+  const busyOnes = fakeDb({ planColumns: true });
+  await loadPlanInput(busyOnes.db, "u1", NOW);
+  assert.ok(!busyOnes.calls.includes("stale"), "aday varken sayım sorgusu yapılmaz");
+  db.countStalePlanned = async () => ({ count: null, error: { message: "ağ" } });
+  assert.deepEqual(await loadPlanInput(db, "u1", NOW), { ok: false });
+  assert.ok(calls.includes("stale"));
 });

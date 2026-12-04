@@ -18,6 +18,10 @@ export const supabasePlanDb = (): PlanDb => ({
     const r = await (withPlan ? q.is("planned_start", null) : q).limit(PLAN_ROW_LIMIT);
     return { data: (r.data ?? null) as Record<string, unknown>[] | null, error: r.error };
   },
+  countStalePlanned: async (userId, beforeIso) => {
+    const r = await supabase.from("tasks").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("completed", false).lt("planned_start", beforeIso);
+    return { count: r.count ?? null, error: r.error };
+  },
   loadPlannedTasks: async (userId, sinceIso) => {
     const r = await supabase.from("tasks").select(TASK_COLS_PLAN).eq("user_id", userId).eq("completed", false)
       .gte("planned_start", sinceIso).order("planned_start", { ascending: true }).limit(PLAN_ROW_LIMIT);
@@ -35,6 +39,7 @@ export const supabasePlanDb = (): PlanDb => ({
 export function SmartPlanPanel({ userId, db = supabasePlanDb(), now: nowProp }: { userId: string; db?: PlanDb; now?: Date }) {
   const [plan, setPlan] = useState<PlanResult | null>(null);
   const [loadError, setLoadError] = useState(false);
+  const [stalePlanned, setStalePlanned] = useState(0);
   const [pending, setPending] = useState<string | null>(null);
   const [now, setNow] = useState<Date>(nowProp ?? new Date());
   const [done, setDone] = useState<Record<string, "added" | "already" | "unavailable" | "skipped" | "error">>({});
@@ -53,6 +58,7 @@ export function SmartPlanPanel({ userId, db = supabasePlanDb(), now: nowProp }: 
     if (my !== reqSeq.current) return; // bu arada hesap değişti ya da yeni yükleme başladı
     setNow(t);
     setLoadError(!input.ok);
+    setStalePlanned(input.ok ? input.stalePlanned : 0);
     setPlan(input.ok ? planDay(input.tasks, input.busy, t, { knownUntil: input.knownUntil }) : null);
     setDone({});
     setLoading(false);
@@ -87,7 +93,13 @@ export function SmartPlanPanel({ userId, db = supabasePlanDb(), now: nowProp }: 
         </p>
       )}
 
-      {plan?.status === "no-tasks" && (
+      {plan?.status === "no-tasks" && stalePlanned > 0 && (
+        <p style={{ marginTop: 10, fontSize: 13 }}>
+          {tt({ tr: "Planlanmış zamanı geçmiş açık görevlerin var. Görevler bölümünde tamamlandı olarak işaretle ya da yeni bir görev ekle; burada yeni zaman önerisi görünür.", en: "You have open tasks whose planned time has passed. Mark them done in Tasks or add a new task to see a new time suggestion here." })}
+        </p>
+      )}
+
+      {plan?.status === "no-tasks" && stalePlanned === 0 && (
         <p style={{ marginTop: 10, fontSize: 13 }}>
           {tt({ tr: "Planlanacak açık görevin yok. Görevler bölümünde süre ve son tarih ekleyince burada sana özel zaman önerisi görünür.", en: "You have no open tasks to plan. Add tasks with a duration and deadline to see time suggestions here." })}
         </p>
