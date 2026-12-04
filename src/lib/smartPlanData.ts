@@ -44,8 +44,10 @@ export function rowsToBusy(appointments: Row[] | null | undefined, events: Row[]
 // Supabase istemcisinin burada kullanılan kısmı (testte sahtesi verilir).
 type Res = { data: Row[] | null; error: { code?: string; message?: string } | null };
 export type PlanDb = {
-  /** Açık görevler; plan sütunlarıyla: planlanmamış ya da planned_start >= sinceIso (bitmiş eski planlar dışarıda). */
-  loadTasks(userId: string, withPlanColumns: boolean, sinceIso: string): Promise<Res>;
+  /** Planlanacak açık görevler: plan sütunlarıyla yalnız planned_start boş olanlar; sütunsuz tüm açık görevler. */
+  loadTasks(userId: string, withPlanColumns: boolean): Promise<Res>;
+  /** Takvimi dolduran planlı açık görevler: planned_start >= sinceIso, artan sıralı (ayrı sorgu, ayrı satır sınırı). */
+  loadPlannedTasks(userId: string, sinceIso: string): Promise<Res>;
   /** Şu an ya da sonrasında BİTEN randevular (devam eden randevu dahil), başlangıcı toIso'dan önce. */
   loadAppointments(userId: string, nowIso: string, toIso: string): Promise<Res>;
   /** Bitişi olmayan etkinlikler: başlangıcı fromIso..toIso (fromIso = şimdi − etkinlik süresi). */
@@ -88,24 +90,24 @@ function truncatedAt(rows: Row[] | null, limit: number, key = "starts_at"): Date
 export async function loadPlanInput(db: PlanDb, userId: string, now: Date, days = LOAD_DAYS, rowLimit = PLAN_ROW_LIMIT) {
   // En uzun görev 720 dk: bundan önce başlamış plan şu an dolu olamaz; geçmiş planlar sınırı/kesim noktasını etkilemez.
   const taskSince = new Date(now.getTime() - MAX_TASK_MIN * 60_000).toISOString();
-  let t = await db.loadTasks(userId, true, taskSince);
+  let t = await db.loadTasks(userId, true);
   const planColumns = !t.error;
-  if (t.error && isMissingColumn(t.error)) t = await db.loadTasks(userId, false, taskSince);
+  if (t.error && isMissingColumn(t.error)) t = await db.loadTasks(userId, false);
+  // Planlı görevler ayrı sorguda: planlanmamış görevleri satır sınırının dışına itemez.
+  const p: Res = planColumns ? await db.loadPlannedTasks(userId, taskSince) : { data: [], error: null };
   let knownUntil = new Date(now.getTime() + days * 24 * 60 * 60_000);
   const evFrom = new Date(now.getTime() - EVENT_MIN * 60_000).toISOString();
   const [a, e] = await Promise.all([
     db.loadAppointments(userId, now.toISOString(), knownUntil.toISOString()),
     db.loadEvents(userId, evFrom, knownUntil.toISOString()),
   ]);
-  if (t.error || a.error || e.error) return { ok: false as const };
-  // Görevler planned_start'a göre artan (boşlar sonda) gelir: kesilmişse ve son satır planlıysa, planlı görevler
-  // yalnız o ana kadar tam bilinir. Son satır planlı değilse tüm planlı görevler dönmüştür.
-  const lastTask = t.data && t.data.length >= rowLimit ? t.data[t.data.length - 1] : null;
-  const taskCut = lastTask && toDate(lastTask.planned_start) ? truncatedAt(t.data, rowLimit, "planned_start") : null;
-  for (const cut of [truncatedAt(a.data, rowLimit), truncatedAt(e.data, rowLimit), taskCut]) {
+  if (t.error || p.error || a.error || e.error) return { ok: false as const };
+  // Planlı görevler artan sıralı: sınıra ulaşıldıysa takvim yalnız son dönen planlı başlangıca kadar tam bilinir.
+  for (const cut of [truncatedAt(a.data, rowLimit), truncatedAt(e.data, rowLimit), truncatedAt(p.data, rowLimit, "planned_start")]) {
     if (cut) knownUntil = new Date(Math.max(now.getTime(), Math.min(knownUntil.getTime(), cut.getTime())));
   }
-  return { ok: true as const, tasks: rowsToTasks(t.data), busy: rowsToBusy(a.data, e.data), planColumns, knownUntil };
+  const unplanned = planColumns ? (t.data ?? []).filter((r) => r.planned_start == null) : (t.data ?? []);
+  return { ok: true as const, tasks: rowsToTasks([...unplanned, ...(p.data ?? [])]), busy: rowsToBusy(a.data, e.data), planColumns, knownUntil };
 }
 
 export function isMissingFunction(err: { code?: string; message?: string } | null | undefined): boolean {

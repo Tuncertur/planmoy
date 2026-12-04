@@ -9,9 +9,8 @@ const iso = (d: number, h: number, m = 0) => new Date(2026, 11, d, h, m).toISOSt
 function fakeDb(opts: { planColumns: boolean; tasksError?: boolean; apptError?: boolean; rpc?: "ok" | "not-available" | "missing" | "fail" }) {
   const calls: string[] = [];
   const db: PlanDb = {
-    loadTasks: async (_u, withPlan, since) => {
+    loadTasks: async (_u, withPlan) => {
       calls.push(`tasks:${withPlan}`);
-      calls.push(`since:${since}`);
       if (withPlan && !opts.planColumns) return { data: null, error: { code: "42703", message: "column tasks.duration_min does not exist" } };
       if (opts.tasksError) return { data: null, error: { code: "08006", message: "ağ" } };
       return {
@@ -23,6 +22,7 @@ function fakeDb(opts: { planColumns: boolean; tasksError?: boolean; apptError?: 
         error: null,
       };
     },
+    loadPlannedTasks: async (_u, since) => (calls.push(`planned>=${since}`), { data: [], error: null }),
     loadAppointments: async (_u, nowIso) => (calls.push(`appts>=${nowIso}`), opts.apptError ? { data: null, error: { message: "zaman aşımı" } } : { data: [{ starts_at: iso(4, 10), ends_at: iso(4, 15), status: "confirmed" }, { starts_at: iso(4, 15), ends_at: iso(4, 18), status: "cancelled" }], error: null }),
     loadEvents: async () => (calls.push("events"), { data: [], error: null }),
     acceptRpc: async (id, at) => {
@@ -147,22 +147,32 @@ test("satır sınırına ulaşan randevu sonucu: takvim yalnız son dönen rande
   assert.ok(full.ok && full.knownUntil.getTime() > new Date(2026, 11, 5).getTime(), "sınır altında tam aralık");
 });
 
-test("satır sınırına ulaşan görev sonucu, son satır planlıysa kesim noktası planlı başlangıçtır", async () => {
+test("planlı görevler ayrı sorgu: sınıra ulaşırsa kesim noktası son planlı başlangıç; planlanmamış görevler yine aday", async () => {
   const { db } = fakeDb({ planColumns: true });
   db.loadAppointments = async () => ({ data: [], error: null });
-  db.loadTasks = async () => ({ data: [
+  db.loadPlannedTasks = async () => ({ data: [
     { id: "p1", title: "P1", planned_start: iso(4, 12), duration_min: 30 },
     { id: "p2", title: "P2", planned_start: iso(5, 12), duration_min: 30 },
   ], error: null });
   const input = await loadPlanInput(db, "u1", NOW, 14, 2);
-  assert.ok(input.ok && input.knownUntil.getTime() === new Date(2026, 11, 5, 12).getTime());
-  db.loadTasks = async () => ({ data: [{ id: "p1", title: "P1", planned_start: iso(4, 12) }, { id: "x", title: "X" }], error: null });
+  if (!input.ok) return assert.fail();
+  assert.equal(input.knownUntil.getTime(), new Date(2026, 11, 5, 12).getTime());
+  const r = planDay(input.tasks, input.busy, NOW, { knownUntil: input.knownUntil });
+  assert.equal(r.status, "ok", "planlı satırlar sınırı doldursa da planlanmamış görev önerilir");
+  assert.equal(r.items[0].taskId, "t1");
+  db.loadPlannedTasks = async () => ({ data: [{ id: "p1", title: "P1", planned_start: iso(4, 12) }], error: null });
   const all = await loadPlanInput(db, "u1", NOW, 14, 2);
-  assert.ok(all.ok && all.knownUntil.getTime() > new Date(2026, 11, 10).getTime(), "son satır planlı değilse tüm planlılar dönmüş");
+  assert.ok(all.ok && all.knownUntil.getTime() > new Date(2026, 11, 10).getTime(), "sınır altında tüm planlılar dönmüş");
+});
+
+test("planlı görev sorgusu hata verirse öneri yok", async () => {
+  const { db } = fakeDb({ planColumns: true });
+  db.loadPlannedTasks = async () => ({ data: null, error: { message: "ağ" } });
+  assert.deepEqual(await loadPlanInput(db, "u1", NOW), { ok: false });
 });
 
 test("görev sorgusu bitmiş eski planları dışlar: since = şimdi − 720 dk", async () => {
   const { db, calls } = fakeDb({ planColumns: true });
   await loadPlanInput(db, "u1", NOW);
-  assert.ok(calls.includes(`since:${new Date(NOW.getTime() - 720 * 60_000).toISOString()}`));
+  assert.ok(calls.includes(`planned>=${new Date(NOW.getTime() - 720 * 60_000).toISOString()}`));
 });

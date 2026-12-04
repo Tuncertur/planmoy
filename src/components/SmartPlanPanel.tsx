@@ -12,14 +12,15 @@ const TASK_COLS_PLAN: string = "id, title, period, priority, completed, duration
 const TASK_COLS_BASE: string = "id, title, period, priority, completed";
 
 export const supabasePlanDb = (): PlanDb => ({
-  loadTasks: async (userId, withPlan, sinceIso) => {
+  loadTasks: async (userId, withPlan) => {
     const cols = withPlan ? TASK_COLS_PLAN : TASK_COLS_BASE;
     const q = supabase.from("tasks").select(cols).eq("user_id", userId).eq("completed", false);
-    // Planlı görevler (dolu saat) önce gelir; satır sınırı kesse bile kesim noktası loadPlanInput'ta bilinir.
-    const r = await (withPlan
-      ? q.or(`planned_start.is.null,planned_start.gte.${sinceIso}`).order("planned_start", { ascending: true, nullsFirst: false })
-      : q
-    ).limit(PLAN_ROW_LIMIT);
+    const r = await (withPlan ? q.is("planned_start", null) : q).limit(PLAN_ROW_LIMIT);
+    return { data: (r.data ?? null) as Record<string, unknown>[] | null, error: r.error };
+  },
+  loadPlannedTasks: async (userId, sinceIso) => {
+    const r = await supabase.from("tasks").select(TASK_COLS_PLAN).eq("user_id", userId).eq("completed", false)
+      .gte("planned_start", sinceIso).order("planned_start", { ascending: true }).limit(PLAN_ROW_LIMIT);
     return { data: (r.data ?? null) as Record<string, unknown>[] | null, error: r.error };
   },
   loadAppointments: async (userId, nowIso, to) =>
@@ -88,7 +89,7 @@ export function SmartPlanPanel({ userId, db = supabasePlanDb(), now: nowProp }: 
 
       {plan?.status === "no-tasks" && (
         <p style={{ marginTop: 10, fontSize: 13 }}>
-          {tt({ tr: "Açık görevin yok. Görevler bölümünde süre ve son tarih ekleyince burada sana özel zaman önerisi görünür.", en: "You have no open tasks. Add tasks with a duration and deadline to see time suggestions here." })}
+          {tt({ tr: "Planlanacak açık görevin yok. Görevler bölümünde süre ve son tarih ekleyince burada sana özel zaman önerisi görünür.", en: "You have no open tasks to plan. Add tasks with a duration and deadline to see time suggestions here." })}
         </p>
       )}
 
