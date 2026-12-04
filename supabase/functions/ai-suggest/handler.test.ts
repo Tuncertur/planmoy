@@ -79,3 +79,13 @@ test("eski Play istemcisi oturumsuz 401'i provider-error olarak ele alır (çök
   const r = await handleSuggest(post({}, ""), deps());
   assert.deepEqual(await eskiAskAi(r), { ok: false, reason: "provider-error" });
 });
+
+test("gövdesiz POST → 200 kural önerisi (varsayılan dil), dış istek yok", async () => {
+  const bos = new Request("http://yerel/", { method: "POST", headers: { Authorization: "Bearer x" } });
+  const r = await fetchsiz(() => handleSuggest(bos, deps()));
+  assert.equal(r.status, 200);
+  const b = await r.json();
+  assert.equal(b.ok, true);
+  assert.equal(b.source, "rules");
+  assert.ok(b.suggestion.length > 0);
+});
