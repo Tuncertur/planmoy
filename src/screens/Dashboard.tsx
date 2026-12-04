@@ -768,8 +768,14 @@ function TasksInline({ userId }: { userId: string }) {
     if (dueAt) plan.due_at = new Date(dueAt).toISOString();
     setSaving(true);
     setSaveError(false);
-    const { error } = await supabase.from("tasks").insert({ ...base, ...plan });
-    setSaving(false);
+    let error: unknown = null;
+    try {
+      error = (await supabase.from("tasks").insert({ ...base, ...plan })).error;
+    } catch (e) {
+      error = e ?? true; // reddedilen istek de kayıt hatasıdır
+    } finally {
+      setSaving(false);
+    }
     if (error) return setSaveError(true); // kaydedilemedi: kullanıcıya söylenir, taslak ve alanlar formda kalır
     setDraft("");
     setDurationMin("");

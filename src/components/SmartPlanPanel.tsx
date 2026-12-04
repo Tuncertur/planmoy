@@ -54,7 +54,12 @@ export function SmartPlanPanel({ userId, db = supabasePlanDb(), now: nowProp }: 
     setPlan(null); // yeniden hesaplanırken eski öneri gösterilmez/kabul edilemez
     setLoadError(false);
     const t = nowProp ?? new Date();
-    const input = await loadPlanInput(db, userId, t);
+    let input: Awaited<ReturnType<typeof loadPlanInput>>;
+    try {
+      input = await loadPlanInput(db, userId, t);
+    } catch {
+      input = { ok: false }; // reddedilen istek: öneri yok, arayüz kilitli kalmaz
+    }
     if (my !== reqSeq.current) return; // bu arada hesap değişti ya da yeni yükleme başladı
     setNow(t);
     setLoadError(!input.ok);
@@ -72,9 +77,17 @@ export function SmartPlanPanel({ userId, db = supabasePlanDb(), now: nowProp }: 
 
   async function accept(s: Suggestion) {
     if (pending || loading) return; // çift dokunuşta ikinci hatırlatıcı yazılmaz
+    const my = reqSeq.current; // hesap değişirse/yeniden yüklenirse bu yanıt yeni görünüme yazılmaz
     setPending(s.taskId);
-    const r = await acceptSuggestion(db, userId, s);
-    setPending(null);
+    let r: Awaited<ReturnType<typeof acceptSuggestion>>;
+    try {
+      r = await acceptSuggestion(db, userId, s);
+    } catch {
+      r = "error";
+    } finally {
+      setPending(null);
+    }
+    if (my !== reqSeq.current) return;
     setDone((d) => ({ ...d, [s.taskId]: r === "ok" ? "added" : r }));
   }
 
