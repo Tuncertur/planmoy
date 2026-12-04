@@ -35,6 +35,8 @@ export function SmartPlanPanel({ userId, db = supabasePlanDb(), now: nowProp }: 
 
   async function refresh() {
     setLoading(true);
+    setPlan(null); // yeniden hesaplanırken eski öneri gösterilmez/kabul edilemez
+    setLoadError(false);
     const t = nowProp ?? new Date();
     const input = await loadPlanInput(db, userId, t);
     setNow(t);
@@ -48,7 +50,7 @@ export function SmartPlanPanel({ userId, db = supabasePlanDb(), now: nowProp }: 
   }, [userId]);
 
   async function accept(s: Suggestion) {
-    if (pending) return; // çift dokunuşta ikinci hatırlatıcı yazılmaz
+    if (pending || loading) return; // çift dokunuşta ikinci hatırlatıcı yazılmaz
     setPending(s.taskId);
     const r = await acceptSuggestion(db, userId, s);
     setPending(null);
@@ -59,7 +61,7 @@ export function SmartPlanPanel({ userId, db = supabasePlanDb(), now: nowProp }: 
     <section className="orbit-card p-4" style={{ marginTop: 8 }} data-testid="smart-plan">
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
         <p className="eyebrow">{tt({ tr: "Akıllı Plan", en: "Smart Plan" })}</p>
-        <button className="secondary-button" onClick={refresh} disabled={loading} style={{ padding: "4px 10px" }}>
+        <button className="secondary-button" onClick={refresh} disabled={loading || pending !== null} style={{ padding: "4px 10px" }}>
           <RefreshCw size={14} /> {loading ? tt({ tr: "Hesaplanıyor…", en: "Calculating…" }) : tt({ tr: "Yeniden hesapla", en: "Recalculate" })}
         </button>
       </div>
@@ -86,10 +88,10 @@ export function SmartPlanPanel({ userId, db = supabasePlanDb(), now: nowProp }: 
                 <strong style={{ fontSize: 13 }}>{describe(item, now, lang)}</strong>
                 {item.kind === "slot" && (!state || state === "error") && (
                   <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-                    <button className="primary-button" style={{ padding: "4px 10px" }} onClick={() => accept(item)} disabled={pending !== null}>
+                    <button className="primary-button" style={{ padding: "4px 10px" }} onClick={() => accept(item)} disabled={pending !== null || loading}>
                       <CalendarPlus size={14} /> {tt({ tr: "Takvime ekle", en: "Add to calendar" })}
                     </button>
-                    <button className="secondary-button" style={{ padding: "4px 10px" }} onClick={() => setDone((d) => ({ ...d, [item.taskId]: "skipped" }))}>
+                    <button className="secondary-button" style={{ padding: "4px 10px" }} onClick={() => setDone((d) => ({ ...d, [item.taskId]: "skipped" }))} disabled={loading}>
                       <X size={14} /> {tt({ tr: "Atla", en: "Skip" })}
                     </button>
                   </div>

@@ -14,6 +14,7 @@ import { NotificationsBell } from "../components/NotificationsBell";
 import { DistrictSearch } from "../components/DistrictSearch";
 import { LocationBadge } from "../components/LocationBadge";
 import { supabase } from "../lib/supabase";
+import { isMissingColumn } from "../lib/smartPlanData";
 import { askAi } from "../lib/ai";
 import { isAiOff } from "../lib/aiMessage";
 import { NotesScreen } from "./NotesScreen";
@@ -746,7 +747,9 @@ function TasksInline({ userId }: { userId: string }) {
     setTasks(data ?? []);
     // Süre/son tarih alanları yalnız veritabanı destekliyorsa (0037) gösterilir: girilen bilgi sessizce kaybolmaz.
     const probe = await supabase.from("tasks").select("duration_min, due_at").limit(1);
-    setPlanFields(!probe.error);
+    // Yalnız "sütun yok" hatası alanları gizler; geçici bir ağ hatası, açık alanları kapatmaz.
+    if (!probe.error) setPlanFields(true);
+    else if (isMissingColumn(probe.error)) setPlanFields(false);
   }
   useEffect(() => {
     load();
@@ -756,11 +759,12 @@ function TasksInline({ userId }: { userId: string }) {
     e.preventDefault();
     if (!draft.trim()) return;
     const base = { title: draft.trim(), user_id: userId, category: newCategory, period: filter };
-    // Akıllı Plan alanları (0037): yalnız veritabanı destekliyorsa gönderilir (alanlar o zaman görünür).
+    // Akıllı Plan alanları (0037): girilen değer HER ZAMAN gönderilir; hiçbir koşulda sessizce düşürülmez.
+    // Veritabanı kabul etmezse kayıt başarısız olur ve taslak + alanlar formda kalır.
     const plan: Record<string, unknown> = {};
-    if (planFields && durationMin) plan.duration_min = Number(durationMin);
-    if (planFields && dueAt) plan.due_at = new Date(dueAt).toISOString();
-    const { error } = await supabase.from("tasks").insert(planFields ? { ...base, ...plan } : base);
+    if (durationMin) plan.duration_min = Number(durationMin);
+    if (dueAt) plan.due_at = new Date(dueAt).toISOString();
+    const { error } = await supabase.from("tasks").insert({ ...base, ...plan });
     if (error) return; // kaydedilemedi: taslak ve alanlar formda kalır
     setDraft("");
     setDurationMin("");
