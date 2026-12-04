@@ -14,7 +14,6 @@ const t: Record<string, string> = {
   "The task couldn't be saved; what you typed is still in the form. Please try again.": "La tâche n'a pas pu être enregistrée ; ta saisie est toujours dans le formulaire. Réessaie.",
   "All your open tasks are already planned in your calendar. Add a new task to see a time suggestion here.": "Toutes tes tâches ouvertes sont déjà planifiées dans ton calendrier. Ajoute une nouvelle tâche pour voir une suggestion d'horaire ici.",
   "You have no open tasks to plan. Add tasks with a duration and deadline to see time suggestions here.": "Tu n'as aucune tâche ouverte à planifier. Ajoute des tâches avec une durée et une échéance pour voir des suggestions d'horaire ici.",
-  "You have open tasks whose planned time has passed. Mark them done in Tasks or add a new task to see a new time suggestion here.": "Tu as des tâches ouvertes dont l'horaire prévu est passé. Marque-les comme terminées dans Tâches ou ajoute une nouvelle tâche pour voir une nouvelle suggestion ici.",
   "This time is no longer free (your calendar changed); nothing was added. Please recalculate.": "Ce créneau n'est plus libre (ton calendrier a changé) ; rien n'a été ajouté. Recalcule.",
   "Not set": "Non défini",
   "Deadline": "Échéance",

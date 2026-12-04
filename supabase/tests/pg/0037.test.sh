@@ -43,6 +43,11 @@ assert_eq "etkinlikle cakisma" conflict "$(A $U1 $T3 "date_trunc('hour', now()) 
 assert_eq "gecmis saat" past "$(A $U1 $T3 "now() - interval '1 hour'")"
 assert_eq "cakismada hicbir sey yazilmadi" "0|" "$(q "select (select count(*) from calendar_reminders where title='cakisan')||'|'||coalesce((select planned_start::text from tasks where id='$T3'),'')")"
 assert_eq "bos saatte kabul" ok "$(A $U1 $T3 "date_trunc('hour', now()) + interval '5 days'")"
+echo "0037-7 planli zamani 12 saatten once gecmis acik gorev yeniden planlanir; yakin plan degismez"
+T4=$(q "insert into tasks(user_id,title,duration_min,planned_start) values ('$U1','kacan',30, now() - interval '2 days') returning id")
+assert_eq "kacan gorev yeniden planlandi" ok "$(A $U1 $T4 "date_trunc('hour', now()) + interval '6 days'")"
+T5=$(q "insert into tasks(user_id,title,duration_min,planned_start) values ('$U1','yakin plan',30, now() - interval '1 hour') returning id")
+assert_eq "yakin plan yeniden yazilmaz" not-available "$(A $U1 $T5 "date_trunc('hour', now()) + interval '7 days'")"
 q "revoke insert on calendar_reminders from authenticated" >/dev/null
 TC=$(q "insert into tasks(user_id,title) values ('$U1','atomik') returning id")
 A $U1 $TC >/dev/null

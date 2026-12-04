@@ -49,7 +49,8 @@ export type PlanDb = {
   /** Takvimi dolduran planlı açık görevler: planned_start >= sinceIso, artan sıralı (ayrı sorgu, ayrı satır sınırı). */
   loadPlannedTasks(userId: string, sinceIso: string): Promise<Res>;
   /** Zamanı geçmiş (planned_start < beforeIso) açık planlı görev sayısı: yalnız doğru boş durum mesajı için. */
-  countStalePlanned(userId: string, beforeIso: string): Promise<{ count: number | null; error: { code?: string; message?: string } | null }>;
+  /** Planlı zamanı geçmiş (planned_start < beforeIso) açık görevler: yeniden planlanmak üzere aday olurlar. */
+  loadStalePlanned(userId: string, beforeIso: string): Promise<Res>;
   /** Şu an ya da sonrasında BİTEN randevular (devam eden randevu dahil), başlangıcı toIso'dan önce. */
   loadAppointments(userId: string, nowIso: string, toIso: string): Promise<Res>;
   /** Bitişi olmayan etkinlikler: başlangıcı fromIso..toIso (fromIso = şimdi − etkinlik süresi). */
@@ -108,15 +109,13 @@ export async function loadPlanInput(db: PlanDb, userId: string, now: Date, days 
   for (const cut of [truncatedAt(a.data, rowLimit), truncatedAt(e.data, rowLimit), truncatedAt(p.data, rowLimit, "planned_start")]) {
     if (cut) knownUntil = new Date(Math.max(now.getTime(), Math.min(knownUntil.getTime(), cut.getTime())));
   }
-  // Planlanacak ya da takvimi dolduran görev yoksa: zamanı geçmiş planlı açık görev var mı (yanlış "görev yok" demeyelim).
-  let stalePlanned = 0;
-  if (planColumns && !(t.data ?? []).some((r) => r.planned_start == null) && !(p.data ?? []).length) {
-    const c = await db.countStalePlanned(userId, taskSince);
-    if (c.error) return { ok: false as const };
-    stalePlanned = c.count ?? 0;
-  }
+  // Planlı zamanı 12 saatten önce geçmiş ama tamamlanmamış görevler kapsam dışında kalmaz: yeniden planlanacak aday
+  // sayılır (eski saat takvimi doldurmaz). plan_accept bu görevlerin yeniden planlanmasına izin verir.
+  const s: Res = planColumns ? await db.loadStalePlanned(userId, taskSince) : { data: [], error: null };
+  if (s.error) return { ok: false as const };
+  const replan = (s.data ?? []).map((r) => ({ ...r, planned_start: null }));
   const unplanned = planColumns ? (t.data ?? []).filter((r) => r.planned_start == null) : (t.data ?? []);
-  return { ok: true as const, tasks: rowsToTasks([...unplanned, ...(p.data ?? [])]), busy: rowsToBusy(a.data, e.data), planColumns, knownUntil, stalePlanned };
+  return { ok: true as const, tasks: rowsToTasks([...unplanned, ...replan, ...(p.data ?? [])]), busy: rowsToBusy(a.data, e.data), planColumns, knownUntil };
 }
 
 export function isMissingFunction(err: { code?: string; message?: string } | null | undefined): boolean {

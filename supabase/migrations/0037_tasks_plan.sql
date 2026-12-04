@@ -22,7 +22,9 @@ begin
   if p_start < now() - interval '5 minutes' then return 'past'; end if;
   select title, coalesce(duration_min, 30) into v_title, v_dur
     from public.tasks
-   where id = p_task and user_id = auth.uid() and planned_start is null and completed = false
+   where id = p_task and user_id = auth.uid() and completed = false
+     -- Planlanmamış ya da planlı zamanı 12 saatten (en uzun görev süresi) önce geçmiş görev yeniden planlanabilir.
+     and (planned_start is null or planned_start < now() - interval '720 minutes')
    for update;
   if not found then return 'not-available'; end if;
   v_end := p_start + make_interval(mins => v_dur);

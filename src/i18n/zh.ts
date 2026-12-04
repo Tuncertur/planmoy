@@ -14,7 +14,6 @@ const t: Record<string, string> = {
   "The task couldn't be saved; what you typed is still in the form. Please try again.": "任务未能保存；你输入的内容仍在表单中。请重试。",
   "All your open tasks are already planned in your calendar. Add a new task to see a time suggestion here.": "你所有未完成的任务都已在日历中安排好。添加新任务即可在此看到时间建议。",
   "You have no open tasks to plan. Add tasks with a duration and deadline to see time suggestions here.": "你没有需要安排的未完成任务。添加带时长和截止时间的任务，即可在此看到时间建议。",
-  "You have open tasks whose planned time has passed. Mark them done in Tasks or add a new task to see a new time suggestion here.": "你有计划时间已过的未完成任务。在任务中将其标记为完成，或添加新任务，即可在此看到新的时间建议。",
   "This time is no longer free (your calendar changed); nothing was added. Please recalculate.": "该时间已不再空闲（你的日历已变更）；未添加任何内容。请重新计算。",
   "Not set": "未设置",
   "Deadline": "截止时间",
