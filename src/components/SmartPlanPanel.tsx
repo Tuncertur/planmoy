@@ -12,11 +12,14 @@ const TASK_COLS_PLAN: string = "id, title, period, priority, completed, duration
 const TASK_COLS_BASE: string = "id, title, period, priority, completed";
 
 export const supabasePlanDb = (): PlanDb => ({
-  loadTasks: async (userId, withPlan) => {
+  loadTasks: async (userId, withPlan, sinceIso) => {
     const cols = withPlan ? TASK_COLS_PLAN : TASK_COLS_BASE;
     const q = supabase.from("tasks").select(cols).eq("user_id", userId).eq("completed", false);
     // Planlı görevler (dolu saat) önce gelir; satır sınırı kesse bile kesim noktası loadPlanInput'ta bilinir.
-    const r = await (withPlan ? q.order("planned_start", { ascending: true, nullsFirst: false }) : q).limit(PLAN_ROW_LIMIT);
+    const r = await (withPlan
+      ? q.or(`planned_start.is.null,planned_start.gte.${sinceIso}`).order("planned_start", { ascending: true, nullsFirst: false })
+      : q
+    ).limit(PLAN_ROW_LIMIT);
     return { data: (r.data ?? null) as Record<string, unknown>[] | null, error: r.error };
   },
   loadAppointments: async (userId, nowIso, to) =>

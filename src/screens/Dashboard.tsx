@@ -734,7 +734,8 @@ function TasksInline({ userId }: { userId: string }) {
   const [durationMin, setDurationMin] = useState("");
   const [dueAt, setDueAt] = useState("");
   const [planFields, setPlanFields] = useState(false);
-  const [saving, setSaving] = useState(false); // kayıt sürerken form kilitli: gönderimden sonra girilen değer silinmez
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(false); // kayıt sürerken form kilitli: gönderimden sonra girilen değer silinmez
   const [newCategory, setNewCategory] = useState<(typeof taskCategories)[number]>("Kişisel görevler");
   const [filter, setFilter] = useState<TaskPeriod>("today");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
@@ -766,9 +767,10 @@ function TasksInline({ userId }: { userId: string }) {
     if (durationMin) plan.duration_min = Number(durationMin);
     if (dueAt) plan.due_at = new Date(dueAt).toISOString();
     setSaving(true);
+    setSaveError(false);
     const { error } = await supabase.from("tasks").insert({ ...base, ...plan });
     setSaving(false);
-    if (error) return; // kaydedilemedi: taslak ve alanlar formda kalır
+    if (error) return setSaveError(true); // kaydedilemedi: kullanıcıya söylenir, taslak ve alanlar formda kalır
     setDraft("");
     setDurationMin("");
     setDueAt("");
@@ -802,6 +804,11 @@ function TasksInline({ userId }: { userId: string }) {
         </select>
         <button aria-label="Görev ekle" disabled={saving}><Plus size={17} /></button>
       </form>
+      {saveError && (
+        <p role="alert" style={{ fontSize: 13, marginTop: 6 }}>
+          {tt({ tr: "Görev kaydedilemedi; yazdıkların formda duruyor. Tekrar dene.", en: "The task couldn't be saved; what you typed is still in the form. Please try again." })}
+        </p>
+      )}
       {planFields && <div className="task-controls">
         <label>
           {tt({ tr: "Süre", en: "Duration" })}

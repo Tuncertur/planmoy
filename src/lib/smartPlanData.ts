@@ -44,7 +44,8 @@ export function rowsToBusy(appointments: Row[] | null | undefined, events: Row[]
 // Supabase istemcisinin burada kullanılan kısmı (testte sahtesi verilir).
 type Res = { data: Row[] | null; error: { code?: string; message?: string } | null };
 export type PlanDb = {
-  loadTasks(userId: string, withPlanColumns: boolean): Promise<Res>;
+  /** Açık görevler; plan sütunlarıyla: planlanmamış ya da planned_start >= sinceIso (bitmiş eski planlar dışarıda). */
+  loadTasks(userId: string, withPlanColumns: boolean, sinceIso: string): Promise<Res>;
   /** Şu an ya da sonrasında BİTEN randevular (devam eden randevu dahil), başlangıcı toIso'dan önce. */
   loadAppointments(userId: string, nowIso: string, toIso: string): Promise<Res>;
   /** Bitişi olmayan etkinlikler: başlangıcı fromIso..toIso (fromIso = şimdi − etkinlik süresi). */
@@ -63,6 +64,8 @@ export const LOAD_DAYS = 14;
 export const EVENT_MIN = 60;
 /** Randevu/etkinlik sorgusu başına satır sınırı (sunucu üst sınırının altında). Sorgular starts_at'e göre artan sıralı. */
 export const PLAN_ROW_LIMIT = 500;
+/** 0037 tasks.duration_min üst sınırı. */
+export const MAX_TASK_MIN = 720;
 
 /**
  * Sonuç sınıra ulaştıysa liste kesilmiş olabilir: takvim yalnız dönen son satırın başlangıcına kadar
@@ -83,9 +86,11 @@ function truncatedAt(rows: Row[] | null, limit: number, key = "starts_at"): Date
  * Takvim (randevu/etkinlik) okunamazsa öneri ÜRETİLMEZ: bilinmeyen saat "boş" gösterilmez.
  */
 export async function loadPlanInput(db: PlanDb, userId: string, now: Date, days = LOAD_DAYS, rowLimit = PLAN_ROW_LIMIT) {
-  let t = await db.loadTasks(userId, true);
+  // En uzun görev 720 dk: bundan önce başlamış plan şu an dolu olamaz; geçmiş planlar sınırı/kesim noktasını etkilemez.
+  const taskSince = new Date(now.getTime() - MAX_TASK_MIN * 60_000).toISOString();
+  let t = await db.loadTasks(userId, true, taskSince);
   const planColumns = !t.error;
-  if (t.error && isMissingColumn(t.error)) t = await db.loadTasks(userId, false);
+  if (t.error && isMissingColumn(t.error)) t = await db.loadTasks(userId, false, taskSince);
   let knownUntil = new Date(now.getTime() + days * 24 * 60 * 60_000);
   const evFrom = new Date(now.getTime() - EVENT_MIN * 60_000).toISOString();
   const [a, e] = await Promise.all([

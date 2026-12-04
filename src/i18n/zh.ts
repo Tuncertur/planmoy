@@ -12,6 +12,7 @@ const t: Record<string, string> = {
   "Added to your calendar as a reminder.": "已作为提醒添加到你的日历。",
   "Couldn't add it, please try again.": "无法添加，请重试。",
   "Duration": "时长",
+  "The task couldn't be saved; what you typed is still in the form. Please try again.": "任务未能保存；你输入的内容仍在表单中。请重试。",
   "Not set": "未设置",
   "Deadline": "截止时间",
   "Smart Plan works out free time, task durations and deadlines on your device; nothing is sent to an outside AI service. Your calendar only changes when you accept.": "智能计划在你的设备上计算空闲时间、任务时长和截止时间；不会向任何外部 AI 服务发送数据。只有在你接受后，日历才会更改。",

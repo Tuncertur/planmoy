@@ -12,6 +12,7 @@ const t: Record<string, string> = {
   "Added to your calendar as a reminder.": "Als Erinnerung zu deinem Kalender hinzugefügt.",
   "Couldn't add it, please try again.": "Konnte nicht hinzugefügt werden, bitte versuche es erneut.",
   "Duration": "Dauer",
+  "The task couldn't be saved; what you typed is still in the form. Please try again.": "Die Aufgabe konnte nicht gespeichert werden; deine Eingaben sind noch im Formular. Bitte versuche es erneut.",
   "Not set": "Nicht festgelegt",
   "Deadline": "Frist",
   "Smart Plan works out free time, task durations and deadlines on your device; nothing is sent to an outside AI service. Your calendar only changes when you accept.": "Der Smarte Plan berechnet freie Zeiten, Aufgabendauern und Fristen auf deinem Gerät; es werden keine Daten an einen externen KI-Dienst gesendet. Dein Kalender ändert sich nur, wenn du zustimmst.",
