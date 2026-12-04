@@ -94,6 +94,8 @@ export const EVENT_MIN = 60;
 export const PLAN_ROW_LIMIT = 500;
 /** 0037 tasks.duration_min üst sınırı. */
 export const MAX_TASK_MIN = 720;
+/** Süresi girilmemiş görevin varsayılan süresi (planlayıcı ve 0037 plan_accept ile aynı). */
+export const DEFAULT_TASK_MIN = 30;
 
 /**
  * Sonuç sınıra ulaştıysa liste kesilmiş olabilir: takvim yalnız dönen son satırın başlangıcına kadar
@@ -136,10 +138,17 @@ export async function loadPlanInput(db: PlanDb, userId: string, now: Date, days 
   // sayılır (eski saat takvimi doldurmaz). plan_accept bu görevlerin yeniden planlanmasına izin verir.
   const s: Res = planColumns ? await db.loadStalePlanned(userId, taskSince) : { data: [], error: null };
   if (s.error) return { ok: false as const };
-  const replan = (s.data ?? []).map((r) => ({ ...r, planned_start: null }));
+  // Yakın tarihli planlardan bloğu bitmiş olanlar (başlangıç + süre <= şimdi) da yeniden planlama adayıdır.
+  const ended = (r: Row) => {
+    const st = toDate(r.planned_start);
+    const dur = typeof r.duration_min === "number" ? r.duration_min : DEFAULT_TASK_MIN;
+    return !!st && st.getTime() + dur * 60_000 <= now.getTime();
+  };
+  const recent = p.data ?? [];
+  const replan = [...(s.data ?? []), ...recent.filter(ended)].map((r) => ({ ...r, planned_start: null }));
   const unplanned = planColumns ? (t.data ?? []).filter((r) => r.planned_start == null) : (t.data ?? []);
   const tasksTruncated = !!(t.truncated || s.truncated);
-  return { ok: true as const, tasks: rowsToTasks([...unplanned, ...replan, ...(p.data ?? [])]), busy: rowsToBusy(a.data, e.data), planColumns, knownUntil, tasksTruncated };
+  return { ok: true as const, tasks: rowsToTasks([...unplanned, ...replan, ...recent.filter((r) => !ended(r))]), busy: rowsToBusy(a.data, e.data), planColumns, knownUntil, tasksTruncated };
 }
 
 export function isMissingFunction(err: { code?: string; message?: string } | null | undefined): boolean {

@@ -220,3 +220,19 @@ test("pageAll: tüm sayfalar okunur, kısa sayfada durur; üst sınırda truncat
   const bad = await pageAll(async (f) => (f === 10 ? { data: null, error: { message: "ağ" } } : { data: rows.slice(0, 10), error: null }), 10, 100);
   assert.equal(bad.data, null);
 });
+
+test("yakın tarihli ama bloğu bitmiş plan yeniden planlanır; süren plan dolu kalır", async () => {
+  const { db } = fakeDb({ planColumns: true });
+  db.loadTasks = async () => ({ data: [], error: null });
+  db.loadAppointments = async () => ({ data: [], error: null });
+  db.loadPlannedTasks = async () => ({ data: [
+    { id: "biten", title: "Biten", duration_min: 30, due_at: iso(5, 18), planned_start: iso(4, 9) },
+    { id: "suren", title: "Süren", duration_min: 60, due_at: iso(5, 18), planned_start: iso(4, 10) },
+  ], error: null });
+  const input = await loadPlanInput(db, "u1", NOW);
+  if (!input.ok) return assert.fail();
+  const r = planDay(input.tasks, input.busy, NOW, { knownUntil: input.knownUntil });
+  assert.equal(r.status, "ok");
+  assert.deepEqual(r.items.map((i) => i.taskId), ["biten"]);
+  assert.ok(r.items[0].kind === "slot" && r.items[0].start.getTime() === new Date(2026, 11, 4, 11).getTime(), "süren plan (10.00–11.00) dolu sayılır");
+});
