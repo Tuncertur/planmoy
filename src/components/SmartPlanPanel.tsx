@@ -112,7 +112,7 @@ export function SmartPlanPanel({ userId, db = supabasePlanDb(), now: nowProp }: 
 
       {tasksTruncated && (
         <p style={{ marginTop: 10, fontSize: 12 }}>
-          {tt({ tr: "Çok sayıda açık görevin var; öneriler yalnız ilk 5000 görev arasından hesaplandı.", en: "You have a very large number of open tasks; suggestions were calculated from the first 5,000 only." })}
+          {tt({ tr: "Çok sayıda açık görevin var; tamamı okunamadı, öneriler okunabilen görevler arasından hesaplandı.", en: "You have a very large number of open tasks; not all could be read, so suggestions were calculated from the tasks that were." })}
         </p>
       )}
 

@@ -15,7 +15,7 @@ const t: Record<string, string> = {
   "All your open tasks are already planned in your calendar. Add a new task to see a time suggestion here.": "Все открытые задачи уже запланированы в календаре. Добавьте новую задачу, чтобы увидеть здесь предложение по времени.",
   "You have no open tasks to plan. Add tasks with a duration and deadline to see time suggestions here.": "Нет открытых задач для планирования. Добавьте задачи с длительностью и сроком, чтобы увидеть здесь предложения по времени.",
   "This time is no longer free (your calendar changed); nothing was added. Please recalculate.": "Это время уже занято (календарь изменился); ничего не добавлено. Пересчитайте.",
-  "You have a very large number of open tasks; suggestions were calculated from the first 5,000 only.": "У вас очень много открытых задач; предложения рассчитаны только по первым 5000.",
+  "You have a very large number of open tasks; not all could be read, so suggestions were calculated from the tasks that were.": "У вас очень много открытых задач; прочитать все не удалось, поэтому предложения рассчитаны по прочитанным.",
   "Not set": "Не указано",
   "Deadline": "Срок",
   "Smart Plan works out free time, task durations and deadlines on your device; nothing is sent to an outside AI service. Your calendar only changes when you accept.": "Умный план рассчитывает свободное время, длительность задач и сроки на вашем устройстве; ничего не отправляется во внешний ИИ-сервис. Календарь меняется только с вашего согласия.",
