@@ -9,7 +9,7 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         // Sürüm kodu CI'dan geçirilebilir: ./gradlew bundleRelease -PversionCodeOverride=N (Play her yüklemede artan kod ister)
         versionCode (project.hasProperty("versionCodeOverride") ? project.property("versionCodeOverride").toInteger() : 4)
-        versionName "1.0.0"
+        versionName "1.0.1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
