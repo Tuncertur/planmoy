@@ -223,6 +223,8 @@ test("pageAll (keyset): sayfa son satırdan devam eder, okuma sırasında siline
   assert.ok(capped.data?.length === 20 && capped.truncated === true);
   const exact = await pageAll(async (a, l) => ({ data: rows.slice(0, 20).filter((r) => !a || r.id > (a.id as string)).slice(0, l), error: null }), 10, 100);
   assert.ok(exact.data?.length === 20 && !exact.truncated);
+  const atCap = await pageAll(async (a, l) => ({ data: rows.slice(0, 20).filter((r) => !a || r.id > (a.id as string)).slice(0, l), error: null }), 10, 20);
+  assert.ok(atCap.data?.length === 20 && !atCap.truncated, "tam sınır kadar satır varsa eksik denmez");
   const bad = await pageAll(async (a) => (a ? { data: null, error: { message: "ağ" } } : { data: rows.slice(0, 10), error: null }), 10, 100);
   assert.equal(bad.data, null);
   assert.equal(pgq('2026-12-04T10:00:00+00:00'), '"2026-12-04T10:00:00+00:00"');

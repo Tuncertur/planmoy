@@ -68,7 +68,10 @@ export async function pageAll(
     if (rows.length < want) return { data: out, error: null };
     after = rows[rows.length - 1];
   }
-  return { data: out, error: null, truncated: true };
+  // Sınıra tam ulaşıldı: gerçekten daha fazla satır var mı? (tam maxRows satırda yanlış "eksik" denmez)
+  const probe = await fetchPage(after, 1);
+  if (probe.error) return { data: null, error: probe.error };
+  return (probe.data ?? []).length ? { data: out, error: null, truncated: true } : { data: out, error: null };
 }
 
 /** PostgREST or() içinde güvenli değer: çift tırnaklı, içteki tırnak/ters eğik çizgi kaçışlı. */
