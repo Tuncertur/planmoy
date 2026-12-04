@@ -21,7 +21,6 @@ export const supabasePlanDb = (): PlanDb => ({
     await supabase.from("appointments").select("starts_at, ends_at, status").eq("owner_id", userId).gte("ends_at", nowIso).lte("starts_at", to),
   loadEvents: async (userId, from, to) =>
     await supabase.from("events").select("starts_at").eq("owner_id", userId).gte("starts_at", from).lte("starts_at", to),
-  insertReminder: async (userId, title, at) => await supabase.from("calendar_reminders").insert({ user_id: userId, title, remind_at: at }),
   acceptRpc: async (taskId, at) => await supabase.rpc("plan_accept", { p_task: taskId, p_start: at }),
 });
 
@@ -30,7 +29,7 @@ export function SmartPlanPanel({ userId, db = supabasePlanDb(), now: nowProp }: 
   const [loadError, setLoadError] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
   const [now, setNow] = useState<Date>(nowProp ?? new Date());
-  const [done, setDone] = useState<Record<string, "added" | "already" | "unmarked" | "skipped" | "error">>({});
+  const [done, setDone] = useState<Record<string, "added" | "already" | "unavailable" | "skipped" | "error">>({});
   const [loading, setLoading] = useState(false);
   const lang = getActiveLang() === "tr" ? "tr" : "en";
 
@@ -85,7 +84,7 @@ export function SmartPlanPanel({ userId, db = supabasePlanDb(), now: nowProp }: 
               <Clock size={18} />
               <div style={{ flex: 1 }}>
                 <strong style={{ fontSize: 13 }}>{describe(item, now, lang)}</strong>
-                {item.kind === "slot" && !state && (
+                {item.kind === "slot" && (!state || state === "error") && (
                   <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
                     <button className="primary-button" style={{ padding: "4px 10px" }} onClick={() => accept(item)} disabled={pending !== null}>
                       <CalendarPlus size={14} /> {tt({ tr: "Takvime ekle", en: "Add to calendar" })}
@@ -103,10 +102,8 @@ export function SmartPlanPanel({ userId, db = supabasePlanDb(), now: nowProp }: 
                 {state === "already" && (
                   <p style={{ fontSize: 12, marginTop: 6 }}>{tt({ tr: "Bu görev zaten planlanmış; yeni hatırlatıcı eklenmedi.", en: "This task is already planned; no new reminder was added." })}</p>
                 )}
-                {state === "unmarked" && (
-                  <p style={{ fontSize: 12, marginTop: 6 }}>
-                    {tt({ tr: "Hatırlatıcı eklendi, ancak görev planlandı olarak işaretlenemedi; yeniden hesaplarsan tekrar önerilebilir.", en: "Reminder added, but the task couldn't be marked as planned; it may be suggested again when you recalculate." })}
-                  </p>
+                {state === "unavailable" && (
+                  <p style={{ fontSize: 12, marginTop: 6 }}>{tt({ tr: "Takvime ekleme bu sürümde henüz kullanılamıyor; takvimin değişmedi.", en: "Adding to the calendar isn't available in this version yet; your calendar wasn't changed." })}</p>
                 )}
                 {state === "error" && <p style={{ fontSize: 12, marginTop: 6 }}>{tt({ tr: "Eklenemedi, tekrar dene.", en: "Couldn't add it, please try again." })}</p>}
               </div>

@@ -51,8 +51,6 @@ export type PlanDb = {
   loadEvents(userId: string, fromIso: string, toIso: string): Promise<Res>;
   /** 0037 plan_accept: görevi işaretle + hatırlatıcı TEK işlemde. */
   acceptRpc(taskId: string, iso: string): Promise<{ data: unknown; error: { code?: string; message?: string } | null }>;
-  /** Yalnız plan_accept yoksa (0037 uygulanmamış) kullanılır. */
-  insertReminder(userId: string, title: string, remindAtIso: string): Promise<{ error: unknown }>;
 };
 
 /** Görev sütunu yok hatası (0037 henüz uygulanmamış): yalnız bu durumda eski sütunlarla devam edilir. */
@@ -88,14 +86,13 @@ export function isMissingFunction(err: { code?: string; message?: string } | nul
 }
 
 /**
- * Kullanıcı "Takvime ekle"ye bastığında.
- * "ok": görev işaretlendi + hatırlatıcı eklendi (tek işlem). "already": görev zaten planlı/erişilemez, hiçbir şey yazılmadı.
- * "unmarked": 0037 yok; yalnız hatırlatıcı eklendi, görev işaretlenemedi (yeniden önerilebilir). "error": hiçbir şey yazılmadı.
+ * Kullanıcı "Takvime ekle"ye bastığında, TEK işlem (0037 plan_accept).
+ * "ok": görev işaretlendi + hatırlatıcı eklendi. "already": görev zaten planlı/erişilemez, hiçbir şey yazılmadı.
+ * "unavailable": 0037 henüz yok; tek işlem yapılamadığı için HİÇBİR ŞEY yazılmaz (mükerrer hatırlatıcı riski yok).
+ * "error": hiçbir şey yazılmadı, tekrar denenebilir.
  */
-export async function acceptSuggestion(db: PlanDb, userId: string, s: Suggestion): Promise<"ok" | "already" | "unmarked" | "error"> {
+export async function acceptSuggestion(db: PlanDb, _userId: string, s: Suggestion): Promise<"ok" | "already" | "unavailable" | "error"> {
   const r = await db.acceptRpc(s.taskId, s.start.toISOString());
   if (!r.error) return r.data === "ok" ? "ok" : r.data === "not-available" ? "already" : "error";
-  if (!isMissingFunction(r.error)) return "error";
-  const f = await db.insertReminder(userId, s.title, s.start.toISOString());
-  return f.error ? "error" : "unmarked";
+  return isMissingFunction(r.error) ? "unavailable" : "error";
 }

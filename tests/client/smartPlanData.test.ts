@@ -24,7 +24,6 @@ function fakeDb(opts: { planColumns: boolean; tasksError?: boolean; apptError?: 
     },
     loadAppointments: async (_u, nowIso) => (calls.push(`appts>=${nowIso}`), opts.apptError ? { data: null, error: { message: "zaman aşımı" } } : { data: [{ starts_at: iso(4, 10), ends_at: iso(4, 15), status: "confirmed" }, { starts_at: iso(4, 15), ends_at: iso(4, 18), status: "cancelled" }], error: null }),
     loadEvents: async () => (calls.push("events"), { data: [], error: null }),
-    insertReminder: async (_u, title, at) => (calls.push(`reminder:${title}@${at}`), { error: null }),
     acceptRpc: async (id, at) => {
       calls.push(`rpc:${id}@${at}`);
       const m = opts.rpc ?? "ok";
@@ -69,15 +68,12 @@ test("kabul: yalnız kullanıcı basınca TEK işlem (plan_accept)", async () =>
   assert.deepEqual(calls.filter((c) => c.startsWith("reminder") || c.startsWith("rpc")), [`rpc:t1@${iso(4, 15)}`]);
 });
 
-test("kabul: plan_accept yoksa (0037 uygulanmamış) yalnız hatırlatıcı → unmarked; o da olmazsa error", async () => {
-  const one = rowsToTasks([{ id: "t1", title: "A", duration_min: 30, due_at: iso(5, 18) }]);
-  const s = planDay(one, [], NOW).items[0];
+test("kabul: plan_accept yoksa (0037 uygulanmamış) HİÇBİR ŞEY yazılmaz → unavailable", async () => {
+  const s = planDay(rowsToTasks([{ id: "t1", title: "A", duration_min: 30, due_at: iso(5, 18) }]), [], NOW).items[0];
   if (s.kind !== "slot") return assert.fail();
   const { db, calls } = fakeDb({ planColumns: true, rpc: "missing" });
-  assert.equal(await acceptSuggestion(db, "u1", s), "unmarked");
-  assert.ok(calls.some((c) => c.startsWith("reminder")));
-  db.insertReminder = async () => ({ error: { message: "x" } });
-  assert.equal(await acceptSuggestion(db, "u1", s), "error");
+  assert.equal(await acceptSuggestion(db, "u1", s), "unavailable");
+  assert.deepEqual(calls.filter((c) => !c.startsWith("rpc")), []);
 });
 
 test("kabul: görev zaten planlı → already, yetki/diğer hata → error; ikisinde de yedek yazma yok", async () => {
@@ -86,7 +82,7 @@ test("kabul: görev zaten planlı → already, yetki/diğer hata → error; ikis
   for (const [rpc, want] of [["not-available", "already"], ["fail", "error"]] as const) {
     const { db, calls } = fakeDb({ planColumns: true, rpc });
     assert.equal(await acceptSuggestion(db, "u1", s), want);
-    assert.ok(!calls.some((c) => c.startsWith("reminder")));
+    assert.deepEqual(calls.filter((c) => !c.startsWith("rpc")), []);
   }
 });
 

@@ -23,7 +23,6 @@ import { CalendarScreen } from "./CalendarScreen";
 import { SportsScreen } from "./SportsScreen";
 import { SpaceScreen } from "./SpaceScreen";
 import { IntelligenceScreen } from "./IntelligenceScreen";
-import { isMissingColumn } from "../lib/smartPlanData";
 import { EventsScreen } from "./EventsScreen";
 import { AssistantFab } from "../components/AssistantFab";
 import { TodayHighlights } from "../components/TodayHighlights";
@@ -733,7 +732,7 @@ function TasksInline({ userId }: { userId: string }) {
   const [draft, setDraft] = useState("");
   const [durationMin, setDurationMin] = useState("");
   const [dueAt, setDueAt] = useState("");
-  const [planNotice, setPlanNotice] = useState(false);
+  const [planFields, setPlanFields] = useState(false);
   const [newCategory, setNewCategory] = useState<(typeof taskCategories)[number]>("Kişisel görevler");
   const [filter, setFilter] = useState<TaskPeriod>("today");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
@@ -745,6 +744,9 @@ function TasksInline({ userId }: { userId: string }) {
       .order("pinned", { ascending: false })
       .order("created_at", { ascending: false });
     setTasks(data ?? []);
+    // Süre/son tarih alanları yalnız veritabanı destekliyorsa (0037) gösterilir: girilen bilgi sessizce kaybolmaz.
+    const probe = await supabase.from("tasks").select("duration_min, due_at").limit(1);
+    setPlanFields(!probe.error);
   }
   useEffect(() => {
     load();
@@ -754,18 +756,12 @@ function TasksInline({ userId }: { userId: string }) {
     e.preventDefault();
     if (!draft.trim()) return;
     const base = { title: draft.trim(), user_id: userId, category: newCategory, period: filter };
-    // Akıllı Plan alanları (0037). Sütunlar henüz yoksa görev yine eklenir, yalnız bu alanlar atlanır.
+    // Akıllı Plan alanları (0037): yalnız veritabanı destekliyorsa gönderilir (alanlar o zaman görünür).
     const plan: Record<string, unknown> = {};
-    if (durationMin) plan.duration_min = Number(durationMin);
-    if (dueAt) plan.due_at = new Date(dueAt).toISOString();
-    let { error } = await supabase.from("tasks").insert({ ...base, ...plan });
-    let dropped = false;
-    if (error && Object.keys(plan).length && isMissingColumn(error)) {
-      ({ error } = await supabase.from("tasks").insert(base));
-      dropped = !error;
-    }
+    if (planFields && durationMin) plan.duration_min = Number(durationMin);
+    if (planFields && dueAt) plan.due_at = new Date(dueAt).toISOString();
+    const { error } = await supabase.from("tasks").insert(planFields ? { ...base, ...plan } : base);
     if (error) return; // kaydedilemedi: taslak ve alanlar formda kalır
-    setPlanNotice(dropped);
     setDraft("");
     setDurationMin("");
     setDueAt("");
@@ -799,7 +795,7 @@ function TasksInline({ userId }: { userId: string }) {
         </select>
         <button aria-label="Görev ekle"><Plus size={17} /></button>
       </form>
-      <div className="task-controls">
+      {planFields && <div className="task-controls">
         <label>
           {tt({ tr: "Süre", en: "Duration" })}
           <select value={durationMin} onChange={(e) => setDurationMin(e.target.value)}>
@@ -811,10 +807,7 @@ function TasksInline({ userId }: { userId: string }) {
           {tt({ tr: "Son tarih", en: "Deadline" })}
           <input type="datetime-local" value={dueAt} onChange={(e) => setDueAt(e.target.value)} />
         </label>
-      </div>
-      {planNotice && (
-        <p className="task-empty"><span>{tt({ tr: "Görev eklendi, ancak süre ve son tarih bu sürümde henüz kaydedilemiyor.", en: "Task added, but duration and deadline can't be saved in this version yet." })}</span></p>
-      )}
+      </div>}
 
       <div className="task-controls">
         <label>

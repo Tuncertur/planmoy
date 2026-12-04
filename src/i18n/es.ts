@@ -1,9 +1,8 @@
 // Planmoy — es çevirileri. Anahtar = İngilizce metin (tt() sözlüğündeki `en`). Eksik anahtar İngilizceye düşer.
 const t: Record<string, string> = {
+  "Adding to the calendar isn't available in this version yet; your calendar wasn't changed.": "Añadir al calendario aún no está disponible en esta versión; tu calendario no ha cambiado.",
   "This task is already planned; no new reminder was added.": "Esta tarea ya está planificada; no se añadió ningún recordatorio nuevo.",
-  "Task added, but duration and deadline can't be saved in this version yet.": "Tarea añadida, pero la duración y la fecha límite aún no se pueden guardar en esta versión.",
   "Your calendar couldn't be read right now, so no suggestion is shown to avoid a wrong time. Recalculate in a moment.": "No se pudo leer tu calendario ahora mismo, así que no se muestra ninguna sugerencia para evitar una hora equivocada. Vuelve a calcular en un momento.",
-  "Reminder added, but the task couldn't be marked as planned; it may be suggested again when you recalculate.": "Recordatorio añadido, pero la tarea no se pudo marcar como planificada; puede volver a sugerirse al recalcular.",
   "Smart Plan": "Plan inteligente",
   "Calculating…": "Calculando…",
   "Recalculate": "Recalcular",
