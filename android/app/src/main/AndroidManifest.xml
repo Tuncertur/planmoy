@@ -45,9 +45,9 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Konum: yalnızca yakındaki yerleri göstermek için (yaklaşık konum yeterli; kesin konum isteğe bağlı). -->
+    <!-- Konum: yalnızca yakındaki yerleri göstermek için. Yalnız yaklaşık konum istenir; kod düşük hassasiyetle
+         tek seferlik okur (useLocationSource.ts: enableHighAccuracy false). Kesin konum izni bilerek yok (04.12.2026). -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <!-- Kamera: StyleSync'te kıyafet fotoğrafı çekmek için (isteğe bağlı özellik). -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
