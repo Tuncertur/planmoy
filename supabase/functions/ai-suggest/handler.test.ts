@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { handleSuggest, type SuggestDeps } from "./handler.ts";
+import { handleSuggest, langFromHeader, type SuggestDeps } from "./handler.ts";
 
 const user = { id: "00000000-0000-0000-0000-000000000001" }; // sentetik
 function deps(over: Partial<SuggestDeps> = {}, env: Record<string, string> = {}): SuggestDeps {
@@ -88,4 +88,22 @@ test("gövdesiz POST → 200 kural önerisi (varsayılan dil), dış istek yok",
   assert.equal(b.ok, true);
   assert.equal(b.source, "rules");
   assert.ok(b.suggestion.length > 0);
+});
+
+test("langFromHeader: tr → tr; diğer diller → en; başlık yok/boş/* → tr", () => {
+  assert.equal(langFromHeader("tr-TR,tr;q=0.9,en;q=0.8"), "tr");
+  assert.equal(langFromHeader("en-US,en;q=0.9"), "en");
+  assert.equal(langFromHeader("de-DE"), "en");
+  assert.equal(langFromHeader("ru"), "en");
+  assert.equal(langFromHeader(null), "tr");
+  assert.equal(langFromHeader(""), "tr");
+  assert.equal(langFromHeader("*"), "tr");
+});
+
+test("gövdedeki lang başlıktan önceliklidir", async () => {
+  const req = new Request("http://yerel/", { method: "POST", headers: { Authorization: "Bearer x", "Accept-Language": "en-US" }, body: JSON.stringify({ lang: "tr" }) });
+  const viaBody = await (await handleSuggest(req, deps())).json();
+  const req2 = new Request("http://yerel/", { method: "POST", headers: { Authorization: "Bearer x", "Accept-Language": "tr-TR" }, body: "{}" });
+  const viaHeader = await (await handleSuggest(req2, deps())).json();
+  assert.equal(viaBody.suggestion, viaHeader.suggestion);
 });

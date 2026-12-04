@@ -7,13 +7,13 @@ import { askAi } from "./fixtures/play-eski/ai.ts";
 import { setInvoke } from "./fixtures/play-eski/supabase.ts";
 import { handleSuggest } from "../../supabase/functions/ai-suggest/handler.ts";
 
-function bagla(auth: string | null, env: Record<string, string> = {}) {
+function bagla(auth: string | null, env: Record<string, string> = {}, acceptLanguage?: string) {
   setInvoke(async (name, opts) => {
     assert.equal(name, "ai-suggest");
     const body = (opts as { body: unknown }).body;
     const req = new Request("http://yerel/functions/v1/ai-suggest", {
       method: "POST",
-      headers: { "Content-Type": "application/json", ...(auth ? { Authorization: auth } : {}) },
+      headers: { "Content-Type": "application/json", ...(auth ? { Authorization: auth } : {}), ...(acceptLanguage ? { "Accept-Language": acceptLanguage } : {}) },
       body: JSON.stringify(body),
     });
     const res = await handleSuggest(req, {
@@ -47,4 +47,16 @@ for (const env of [{}, { AI_ENABLED: "true", AI_PROVIDER: "gemini" }]) {
 test("eski askAi → yeni handler, oturum yok: 401 provider-error (çökme yok)", async () => {
   bagla(null);
   assert.deepEqual(await askAi("s", "p"), { ok: false, reason: "provider-error" });
+});
+
+test("eski askAi (lang göndermez): cihaz dili İngilizce → İngilizce öneri, Türkçe → Türkçe öneri", async () => {
+  bagla("Bearer sentetik", {}, "en-US,en;q=0.9");
+  const en = await askAi("s", "p");
+  bagla("Bearer sentetik", {}, "tr-TR,tr;q=0.9");
+  const tr = await askAi("s", "p");
+  assert.ok(en.ok && tr.ok);
+  if (en.ok && tr.ok) {
+    assert.notEqual(en.suggestion, tr.suggestion);
+    assert.doesNotMatch(en.suggestion, /[ğüşıöçĞÜŞİÖÇ]/, "İngilizce öneride Türkçe harf olmamalı");
+  }
 });

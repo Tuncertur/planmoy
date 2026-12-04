@@ -10,6 +10,14 @@ export const corsHeaders = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
+// Eski Play istemcisi `lang` göndermez. WebView'in Accept-Language başlığı cihaz dilini taşır;
+// eski istemcinin metin zinciri "etkin dil → en → tr" olduğundan Türkçe dışı her dil → en, başlık yoksa tr.
+export function langFromHeader(h: string | null): "tr" | "en" {
+  const first = (h ?? "").split(",")[0]?.trim().toLowerCase().split(/[-;_]/)[0] ?? "";
+  if (!first || first === "*") return "tr";
+  return first === "tr" ? "tr" : "en";
+}
+
 export type SuggestDeps = {
   getUser: (authHeader: string) => Promise<{ id: string } | null>;
   env: (key: string) => string | undefined;
@@ -29,6 +37,7 @@ export async function handleSuggest(req: Request, deps: SuggestDeps): Promise<Re
   // Gövdeden yalnız `lang` okunur; system/prompt (kullanıcı verisi) hiçbir yere iletilmez.
   let lang: unknown = undefined;
   try { lang = (await req.json())?.lang; } catch { /* gövde yok/bozuk: varsayılan dil */ }
+  if (lang !== "tr" && lang !== "en") lang = langFromHeader(req.headers.get("Accept-Language"));
   const now = deps.now?.() ?? new Date();
   const mode = decideMode({ enabled: deps.env("AI_ENABLED"), provider: deps.env("AI_PROVIDER") }, ageStatusFrom({}));
   const reason = mode.kind === "rules" ? mode.reason : "ai-off"; // sağlayıcı bağdaştırıcısı yok
