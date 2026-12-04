@@ -15,6 +15,7 @@ const t: Record<string, string> = {
   "All your open tasks are already planned in your calendar. Add a new task to see a time suggestion here.": "Toutes tes tâches ouvertes sont déjà planifiées dans ton calendrier. Ajoute une nouvelle tâche pour voir une suggestion d'horaire ici.",
   "You have no open tasks to plan. Add tasks with a duration and deadline to see time suggestions here.": "Tu n'as aucune tâche ouverte à planifier. Ajoute des tâches avec une durée et une échéance pour voir des suggestions d'horaire ici.",
   "This time is no longer free (your calendar changed); nothing was added. Please recalculate.": "Ce créneau n'est plus libre (ton calendrier a changé) ; rien n'a été ajouté. Recalcule.",
+  "You have a very large number of open tasks; suggestions were calculated from the first 5,000 only.": "Tu as un très grand nombre de tâches ouvertes ; les suggestions ont été calculées à partir des 5 000 premières seulement.",
   "Not set": "Non défini",
   "Deadline": "Échéance",
   "Smart Plan works out free time, task durations and deadlines on your device; nothing is sent to an outside AI service. Your calendar only changes when you accept.": "Le Plan intelligent calcule les créneaux libres, la durée des tâches et les échéances sur votre appareil ; aucune donnée n'est envoyée à un service d'IA externe. Votre calendrier ne change que si vous acceptez.",

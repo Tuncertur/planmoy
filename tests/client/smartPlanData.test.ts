@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { acceptSuggestion, isMissingColumn, loadPlanInput, rowsToBusy, rowsToTasks, type PlanDb } from "../../src/lib/smartPlanData.ts";
+import { acceptSuggestion, isMissingColumn, loadPlanInput, pageAll, rowsToBusy, rowsToTasks, type PlanDb } from "../../src/lib/smartPlanData.ts";
 import { planDay, describe } from "../../src/lib/smartPlan.ts";
 
 const NOW = new Date(2026, 11, 4, 10, 5);
@@ -202,4 +202,21 @@ test("kabul: sunucu takvimi yeniden denetler; çakışma/geçmiş saat → confl
     assert.equal(await acceptSuggestion(db, "u1", s), "conflict");
     assert.deepEqual(calls.filter((c) => !c.startsWith("rpc")), []);
   }
+});
+
+test("pageAll: tüm sayfalar okunur, kısa sayfada durur; üst sınırda truncated; hata yayılır", async () => {
+  const rows = Array.from({ length: 23 }, (_, i) => ({ id: String(i) }));
+  const seen: string[] = [];
+  const fetch = async (from: number, to: number) => (seen.push(`${from}-${to}`), { data: rows.slice(from, to + 1), error: null });
+  const all = await pageAll(fetch, 10, 100);
+  assert.equal(all.data?.length, 23);
+  assert.ok(!all.truncated);
+  assert.deepEqual(seen, ["0-9", "10-19", "20-29"]);
+  const capped = await pageAll(fetch, 10, 20);
+  assert.equal(capped.data?.length, 20);
+  assert.equal(capped.truncated, true);
+  const exact = await pageAll(async (f, t) => ({ data: rows.slice(0, 20).slice(f, t + 1), error: null }), 10, 100);
+  assert.ok(exact.data?.length === 20 && !exact.truncated);
+  const bad = await pageAll(async (f) => (f === 10 ? { data: null, error: { message: "ağ" } } : { data: rows.slice(0, 10), error: null }), 10, 100);
+  assert.equal(bad.data, null);
 });

@@ -3,7 +3,7 @@ import { CalendarPlus, CheckCircle2, Clock, RefreshCw, X } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { getActiveLang, tt } from "../lib/i18n";
 import { describe, planDay, type NoSlot, type PlanResult, type Suggestion } from "../lib/smartPlan";
-import { acceptSuggestion, loadPlanInput, PLAN_ROW_LIMIT, type PlanDb } from "../lib/smartPlanData";
+import { acceptSuggestion, loadPlanInput, pageAll, PLAN_ROW_LIMIT, type PlanDb } from "../lib/smartPlanData";
 
 // Akıllı Plan (Y-G6): sağlayıcısız, cihazda hesaplanır; herkes için (yaş/AI tercihinden bağımsız) çalışır.
 // Takvime yazma yalnız kullanıcı "Takvime ekle"ye bastığında.
@@ -14,28 +14,17 @@ const TASK_COLS_BASE: string = "id, title, period, priority, completed";
 export const supabasePlanDb = (): PlanDb => ({
   loadTasks: async (userId, withPlan) => {
     const cols = withPlan ? TASK_COLS_PLAN : TASK_COLS_BASE;
-    const base = () => {
+    // Tüm planlanacak görevler sayfa sayfa okunur (kararlı sıra: id); öncelik/son tarih sıralamasını planlayıcı yapar.
+    return pageAll((from, to) => {
       const q = supabase.from("tasks").select(cols).eq("user_id", userId).eq("completed", false);
-      return withPlan ? q.is("planned_start", null) : q;
-    };
-    // Sınır kesse bile en acil görevler değerlendirilir. Son tarihi olmayanın son tarihi dönemden gelir
-    // (bugün → gün sonu, hafta → hafta sonu, diğerleri daha ileri): her grup ayrı sorgu ve ayrı sınırla okunur.
-    const undated = (b: ReturnType<typeof base>) => (withPlan ? b.is("due_at", null) : b);
-    const parts = await Promise.all([
-      ...(withPlan ? [base().not("due_at", "is", null).order("due_at", { ascending: true })] : []),
-      undated(base()).eq("period", "today").order("created_at", { ascending: true }),
-      undated(base()).eq("period", "week").order("created_at", { ascending: true }),
-      undated(base()).or("period.is.null,and(period.neq.today,period.neq.week)").order("created_at", { ascending: true }),
-    ].map((q) => q.limit(PLAN_ROW_LIMIT)));
-    const failed = parts.find((r) => r.error);
-    if (failed) return { data: null, error: failed.error };
-    return { data: parts.flatMap((r) => (r.data ?? []) as unknown as Record<string, unknown>[]), error: null };
+      return (withPlan ? q.is("planned_start", null) : q).order("id", { ascending: true }).range(from, to);
+    });
   },
   loadStalePlanned: async (userId, beforeIso) => {
     // En yakın zamanda kaçırılanlar önce.
-    const r = await supabase.from("tasks").select(TASK_COLS_PLAN).eq("user_id", userId).eq("completed", false)
-      .lt("planned_start", beforeIso).order("planned_start", { ascending: false }).limit(PLAN_ROW_LIMIT);
-    return { data: (r.data ?? null) as Record<string, unknown>[] | null, error: r.error };
+    return pageAll((from, to) =>
+      supabase.from("tasks").select(TASK_COLS_PLAN).eq("user_id", userId).eq("completed", false)
+        .lt("planned_start", beforeIso).order("planned_start", { ascending: false }).order("id", { ascending: true }).range(from, to));
   },
   loadPlannedTasks: async (userId, sinceIso) => {
     const r = await supabase.from("tasks").select(TASK_COLS_PLAN).eq("user_id", userId).eq("completed", false)
@@ -54,6 +43,7 @@ export const supabasePlanDb = (): PlanDb => ({
 export function SmartPlanPanel({ userId, db = supabasePlanDb(), now: nowProp }: { userId: string; db?: PlanDb; now?: Date }) {
   const [plan, setPlan] = useState<PlanResult | null>(null);
   const [loadError, setLoadError] = useState(false);
+  const [tasksTruncated, setTasksTruncated] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
   const [now, setNow] = useState<Date>(nowProp ?? new Date());
   const [done, setDone] = useState<Record<string, "added" | "already" | "conflict" | "unavailable" | "skipped" | "error">>({});
@@ -77,6 +67,7 @@ export function SmartPlanPanel({ userId, db = supabasePlanDb(), now: nowProp }: 
     if (my !== reqSeq.current) return; // bu arada hesap değişti ya da yeni yükleme başladı
     setNow(t);
     setLoadError(!input.ok);
+    setTasksTruncated(input.ok && input.tasksTruncated);
     setPlan(input.ok ? planDay(input.tasks, input.busy, t, { knownUntil: input.knownUntil }) : null);
     setDone({});
     setLoading(false);
@@ -116,6 +107,12 @@ export function SmartPlanPanel({ userId, db = supabasePlanDb(), now: nowProp }: 
       {loadError && (
         <p style={{ marginTop: 10, fontSize: 13 }}>
           {tt({ tr: "Takvimin şu an okunamadı; yanlış saat önermemek için öneri gösterilmiyor. Biraz sonra yeniden hesapla.", en: "Your calendar couldn't be read right now, so no suggestion is shown to avoid a wrong time. Recalculate in a moment." })}
+        </p>
+      )}
+
+      {tasksTruncated && (
+        <p style={{ marginTop: 10, fontSize: 12 }}>
+          {tt({ tr: "Çok sayıda açık görevin var; öneriler yalnız ilk 5000 görev arasından hesaplandı.", en: "You have a very large number of open tasks; suggestions were calculated from the first 5,000 only." })}
         </p>
       )}
 

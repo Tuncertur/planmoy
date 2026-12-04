@@ -42,7 +42,30 @@ export function rowsToBusy(appointments: Row[] | null | undefined, events: Row[]
 }
 
 // Supabase istemcisinin burada kullanılan kısmı (testte sahtesi verilir).
-type Res = { data: Row[] | null; error: { code?: string; message?: string } | null };
+type Res = { data: Row[] | null; error: { code?: string; message?: string } | null; truncated?: boolean };
+
+/** Planlanacak görev üst sınırı: bu sayıya kadar TÜM aday görevler sayfa sayfa okunur ve planlayıcı sıralar. */
+export const MAX_TASK_ROWS = 5000;
+
+/**
+ * Sayfalı okuma: kısa sayfa gelene ya da maxRows dolana kadar okur. maxRows dolduysa truncated=true
+ * (arayüz bunu söyler; sessizce görev düşmez). Herhangi bir sayfa hata verirse hata döner.
+ */
+export async function pageAll(
+  fetchPage: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: { code?: string; message?: string } | null }>,
+  pageSize = PLAN_ROW_LIMIT,
+  maxRows = MAX_TASK_ROWS,
+): Promise<Res> {
+  const out: Row[] = [];
+  for (let from = 0; from < maxRows; from += pageSize) {
+    const r = await fetchPage(from, Math.min(from + pageSize, maxRows) - 1);
+    if (r.error) return { data: null, error: r.error };
+    const rows = (r.data ?? []) as Row[];
+    out.push(...rows);
+    if (rows.length < Math.min(pageSize, maxRows - from)) return { data: out, error: null };
+  }
+  return { data: out, error: null, truncated: true };
+}
 export type PlanDb = {
   /** Planlanacak açık görevler: plan sütunlarıyla yalnız planned_start boş olanlar; sütunsuz tüm açık görevler. */
   loadTasks(userId: string, withPlanColumns: boolean): Promise<Res>;
@@ -115,7 +138,8 @@ export async function loadPlanInput(db: PlanDb, userId: string, now: Date, days 
   if (s.error) return { ok: false as const };
   const replan = (s.data ?? []).map((r) => ({ ...r, planned_start: null }));
   const unplanned = planColumns ? (t.data ?? []).filter((r) => r.planned_start == null) : (t.data ?? []);
-  return { ok: true as const, tasks: rowsToTasks([...unplanned, ...replan, ...(p.data ?? [])]), busy: rowsToBusy(a.data, e.data), planColumns, knownUntil };
+  const tasksTruncated = !!(t.truncated || s.truncated);
+  return { ok: true as const, tasks: rowsToTasks([...unplanned, ...replan, ...(p.data ?? [])]), busy: rowsToBusy(a.data, e.data), planColumns, knownUntil, tasksTruncated };
 }
 
 export function isMissingFunction(err: { code?: string; message?: string } | null | undefined): boolean {
