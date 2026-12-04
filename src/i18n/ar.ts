@@ -1,5 +1,17 @@
 // Planmoy — ar çevirileri. Anahtar = İngilizce metin (tt() sözlüğündeki `en`). Eksik anahtar İngilizceye düşer.
 const t: Record<string, string> = {
+  "Smart Plan": "الخطة الذكية",
+  "Calculating…": "جارٍ الحساب…",
+  "Recalculate": "إعادة الحساب",
+  "You have no open tasks. Add tasks with a duration and deadline to see time suggestions here.": "ليس لديك مهام مفتوحة. أضف مهام بمدة وموعد نهائي لترى هنا اقتراحات للأوقات.",
+  "Add to calendar": "إضافة إلى التقويم",
+  "Skip": "تخطي",
+  "Added to your calendar as a reminder.": "أُضيف إلى تقويمك كتذكير.",
+  "Couldn't add it, please try again.": "تعذّرت الإضافة، يُرجى المحاولة مرة أخرى.",
+  "Duration": "المدة",
+  "Not set": "غير محدد",
+  "Deadline": "الموعد النهائي",
+  "Smart Plan works out free time, task durations and deadlines on your device; nothing is sent to an outside AI service. Your calendar only changes when you accept.": "تحسب الخطة الذكية الأوقات المتاحة ومدد المهام والمواعيد النهائية على جهازك؛ ولا يُرسل أي شيء إلى خدمة ذكاء اصطناعي خارجية. لا يتغير تقويمك إلا إذا وافقت.",
   "Payment failed. Your access continues until {d}; please update your payment method.": "فشلت عملية الدفع. يستمر وصولك حتى {d}؛ يرجى تحديث طريقة الدفع.",
   "No {x} found in this area.": "لم يتم العثور على {x} في هذه المنطقة.",
   "Your plan will be downgraded on {d} (end of period); you keep your current plan until then.": "سيتم خفض خطتك في {d} (نهاية الفترة)؛ وتحتفظ بخطتك الحالية حتى ذلك الحين.",

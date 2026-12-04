@@ -1,5 +1,17 @@
 // Planmoy — zh çevirileri. Anahtar = İngilizce metin (tt() sözlüğündeki `en`). Eksik anahtar İngilizceye düşer.
 const t: Record<string, string> = {
+  "Smart Plan": "智能计划",
+  "Calculating…": "正在计算…",
+  "Recalculate": "重新计算",
+  "You have no open tasks. Add tasks with a duration and deadline to see time suggestions here.": "你没有未完成的任务。添加带有时长和截止时间的任务，即可在此看到时间建议。",
+  "Add to calendar": "添加到日历",
+  "Skip": "跳过",
+  "Added to your calendar as a reminder.": "已作为提醒添加到你的日历。",
+  "Couldn't add it, please try again.": "无法添加，请重试。",
+  "Duration": "时长",
+  "Not set": "未设置",
+  "Deadline": "截止时间",
+  "Smart Plan works out free time, task durations and deadlines on your device; nothing is sent to an outside AI service. Your calendar only changes when you accept.": "智能计划在你的设备上计算空闲时间、任务时长和截止时间；不会向任何外部 AI 服务发送数据。只有在你接受后，日历才会更改。",
   "Payment failed. Your access continues until {d}; please update your payment method.": "付款失败。你的访问权限将持续到 {d}；请更新你的付款方式。",
   "No {x} found in this area.": "此区域未找到{x}。",
   "Your plan will be downgraded on {d} (end of period); you keep your current plan until then.": "你的套餐将于 {d}（周期结束时）降级；在此之前你仍使用当前套餐。",

@@ -423,7 +423,7 @@ export function Dashboard({ userId, email }: { userId: string; email: string }) 
         {view === "calendar" && <PanelWrap><CalendarScreen userId={userId} /></PanelWrap>}
         {view === "sports" && <PanelWrap><SportsScreen /></PanelWrap>}
         {view === "space" && <PanelWrap><SpaceScreen userId={userId} /></PanelWrap>}
-        {view === "intelligence" && <PanelWrap><IntelligenceScreen /></PanelWrap>}
+        {view === "intelligence" && <PanelWrap><IntelligenceScreen userId={userId} /></PanelWrap>}
         {view === "events" && <PanelWrap><EventsScreen userId={userId} /></PanelWrap>}
         {view === "account" && <PanelWrap><AccountScreen email={email} /></PanelWrap>}
         {view === "categories" && <PanelWrap><CategoriesScreen /></PanelWrap>}
@@ -730,6 +730,8 @@ function TasksInline({ userId }: { userId: string }) {
     { id: string; title: string; completed: boolean; category: string; period: string; pinned: boolean }[]
   >([]);
   const [draft, setDraft] = useState("");
+  const [durationMin, setDurationMin] = useState("");
+  const [dueAt, setDueAt] = useState("");
   const [newCategory, setNewCategory] = useState<(typeof taskCategories)[number]>("Kişisel görevler");
   const [filter, setFilter] = useState<TaskPeriod>("today");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
@@ -749,8 +751,16 @@ function TasksInline({ userId }: { userId: string }) {
   async function add(e: React.FormEvent) {
     e.preventDefault();
     if (!draft.trim()) return;
-    await supabase.from("tasks").insert({ title: draft.trim(), user_id: userId, category: newCategory, period: filter });
+    const base = { title: draft.trim(), user_id: userId, category: newCategory, period: filter };
+    // Akıllı Plan alanları (0037). Sütunlar henüz yoksa görev yine eklenir, yalnız bu alanlar atlanır.
+    const plan: Record<string, unknown> = {};
+    if (durationMin) plan.duration_min = Number(durationMin);
+    if (dueAt) plan.due_at = new Date(dueAt).toISOString();
+    const { error } = await supabase.from("tasks").insert({ ...base, ...plan });
+    if (error && Object.keys(plan).length) await supabase.from("tasks").insert(base);
     setDraft("");
+    setDurationMin("");
+    setDueAt("");
     load();
   }
   async function toggle(id: string, completed: boolean) {
@@ -781,6 +791,19 @@ function TasksInline({ userId }: { userId: string }) {
         </select>
         <button aria-label="Görev ekle"><Plus size={17} /></button>
       </form>
+      <div className="task-controls">
+        <label>
+          {tt({ tr: "Süre", en: "Duration" })}
+          <select value={durationMin} onChange={(e) => setDurationMin(e.target.value)}>
+            <option value="">{tt({ tr: "Belirtilmedi", en: "Not set" })}</option>
+            {[15, 30, 45, 60, 90, 120].map((m) => <option key={m} value={m}>{m} {tt({ tr: "dk", en: "min" })}</option>)}
+          </select>
+        </label>
+        <label>
+          {tt({ tr: "Son tarih", en: "Deadline" })}
+          <input type="datetime-local" value={dueAt} onChange={(e) => setDueAt(e.target.value)} />
+        </label>
+      </div>
 
       <div className="task-controls">
         <label>
