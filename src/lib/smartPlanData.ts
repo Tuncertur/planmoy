@@ -115,6 +115,21 @@ function truncatedAt(rows: Row[] | null, limit: number, key = "starts_at"): Date
  * 0037 henüz uygulanmamışsa (sütun yok) eski sütunlarla devam eder: süre/son tarih varsayılandan.
  * Takvim (randevu/etkinlik) okunamazsa öneri ÜRETİLMEZ: bilinmeyen saat "boş" gösterilmez.
  */
+/**
+ * Ayrı sorgular arasında bir görev başka oturumda planlanmış olabilir: aynı id iki listede gelirse
+ * takvimi dolduran (planlı) satır kazanır, aday olarak tekrar önerilmez. Aynı aday iki kez de eklenmez.
+ */
+function mergeById(busyRows: Row[], candidateRows: Row[]): Row[] {
+  const seen = new Set<unknown>();
+  const out: Row[] = [];
+  for (const r of [...busyRows, ...candidateRows]) {
+    if (seen.has(r.id)) continue;
+    seen.add(r.id);
+    out.push(r);
+  }
+  return out;
+}
+
 export async function loadPlanInput(db: PlanDb, userId: string, now: Date, days = LOAD_DAYS, rowLimit = PLAN_ROW_LIMIT) {
   // En uzun görev 720 dk: bundan önce başlamış plan şu an dolu olamaz; geçmiş planlar sınırı/kesim noktasını etkilemez.
   const taskSince = new Date(now.getTime() - MAX_TASK_MIN * 60_000).toISOString();
@@ -148,7 +163,7 @@ export async function loadPlanInput(db: PlanDb, userId: string, now: Date, days 
   const replan = [...(s.data ?? []), ...recent.filter(ended)].map((r) => ({ ...r, planned_start: null }));
   const unplanned = planColumns ? (t.data ?? []).filter((r) => r.planned_start == null) : (t.data ?? []);
   const tasksTruncated = !!(t.truncated || s.truncated);
-  return { ok: true as const, tasks: rowsToTasks([...unplanned, ...replan, ...recent.filter((r) => !ended(r))]), busy: rowsToBusy(a.data, e.data), planColumns, knownUntil, tasksTruncated };
+  return { ok: true as const, tasks: rowsToTasks(mergeById(recent.filter((r) => !ended(r)), [...unplanned, ...replan])), busy: rowsToBusy(a.data, e.data), planColumns, knownUntil, tasksTruncated };
 }
 
 export function isMissingFunction(err: { code?: string; message?: string } | null | undefined): boolean {

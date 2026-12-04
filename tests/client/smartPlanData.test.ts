@@ -236,3 +236,13 @@ test("yakın tarihli ama bloğu bitmiş plan yeniden planlanır; süren plan dol
   assert.deepEqual(r.items.map((i) => i.taskId), ["biten"]);
   assert.ok(r.items[0].kind === "slot" && r.items[0].start.getTime() === new Date(2026, 11, 4, 11).getTime(), "süren plan (10.00–11.00) dolu sayılır");
 });
+
+test("aynı görev iki sorguda gelirse (arada planlandı) planlı satır kazanır, yeniden önerilmez", async () => {
+  const { db } = fakeDb({ planColumns: true });
+  db.loadAppointments = async () => ({ data: [], error: null });
+  db.loadPlannedTasks = async () => ({ data: [{ id: "t1", title: "Rapor", duration_min: 45, due_at: iso(5, 18), planned_start: iso(4, 16) }], error: null });
+  const input = await loadPlanInput(db, "u1", NOW);
+  if (!input.ok) return assert.fail();
+  assert.equal(input.tasks.filter((t) => t.id === "t1").length, 1);
+  assert.equal(planDay(input.tasks, input.busy, NOW).status, "all-planned");
+});
