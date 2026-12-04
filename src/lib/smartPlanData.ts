@@ -184,7 +184,8 @@ export async function acceptSuggestion(db: PlanDb, _userId: string, s: Suggestio
     if (r.data === "not-available") return "already";
     // Sunucu kabul anında takvimi yeniden denetler: saat artık dolu ya da geçmişse hiçbir şey yazılmaz.
     if (r.data === "conflict" || r.data === "past") return "conflict";
-    return "error";
+    if (r.data === "invalid") return "error"; // plan_accept doğrulamada reddetti, hiçbir şey yazılmadı
+    return "unknown"; // tanınmayan yanıt: yazılıp yazılmadığı bilinmiyor, "eklenemedi" denmez
   }
   if (isMissingFunction(r.error)) return "unavailable";
   // Kodlu hata = sunucu isteği işledi ve reddetti (hiçbir şey yazılmadı). Kodsuz hata (ağ/zaman aşımı) = sonuç bilinmiyor.

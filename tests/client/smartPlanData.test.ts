@@ -261,3 +261,13 @@ test("planlı görev sorgusu kesildiyse kullanıcıya eksik liste söylenir", as
   const input = await loadPlanInput(db, "u1", NOW);
   assert.ok(input.ok && input.tasksTruncated);
 });
+
+test("kabul: tanınmayan RPC yanıtı → unknown; invalid → error", async () => {
+  const s = planDay(rowsToTasks([{ id: "t1", title: "A", duration_min: 30, due_at: iso(5, 18) }]), [], NOW).items[0];
+  if (s.kind !== "slot") return assert.fail();
+  const { db } = fakeDb({ planColumns: true });
+  db.acceptRpc = async () => ({ data: "beklenmeyen", error: null });
+  assert.equal(await acceptSuggestion(db, "u1", s), "unknown");
+  db.acceptRpc = async () => ({ data: "invalid", error: null });
+  assert.equal(await acceptSuggestion(db, "u1", s), "error");
+});
