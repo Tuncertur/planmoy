@@ -18,6 +18,8 @@ export function langFromHeader(h: string | null): "tr" | "en" {
   return first === "tr" ? "tr" : "en";
 }
 
+export const MAX_BODY = 16_384;
+
 export type SuggestDeps = {
   getUser: (authHeader: string) => Promise<{ id: string } | null>;
   env: (key: string) => string | undefined;
@@ -36,7 +38,14 @@ export async function handleSuggest(req: Request, deps: SuggestDeps): Promise<Re
   // 18+ alanı: karar SUNUCUDA. Yaş doğrulama kaynağı henüz yok, beyan doğrulama sayılmaz → "unknown".
   // Gövdeden yalnız `lang` okunur; system/prompt (kullanıcı verisi) hiçbir yere iletilmez.
   let lang: unknown = undefined;
-  try { lang = (await req.json())?.lang; } catch { /* gövde yok/bozuk: varsayılan dil */ }
+  // Gövde yalnız `lang` için okunur; büyük gövde ayrıştırılmaz (eski istemcinin system/prompt'u gereksiz).
+  const len = Number(req.headers.get("Content-Length") ?? "0");
+  if (Number.isFinite(len) && len <= MAX_BODY) {
+    try {
+      const text = await req.text();
+      if (text.length <= MAX_BODY) lang = JSON.parse(text)?.lang;
+    } catch { /* gövde yok/bozuk: varsayılan dil */ }
+  }
   if (lang !== "tr" && lang !== "en") lang = langFromHeader(req.headers.get("Accept-Language"));
   const now = deps.now?.() ?? new Date();
   const mode = decideMode({ enabled: deps.env("AI_ENABLED"), provider: deps.env("AI_PROVIDER") }, ageStatusFrom({}));

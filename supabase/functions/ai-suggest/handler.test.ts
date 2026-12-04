@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { handleSuggest, langFromHeader, type SuggestDeps } from "./handler.ts";
+import { handleSuggest, langFromHeader, MAX_BODY, type SuggestDeps } from "./handler.ts";
 
 const user = { id: "00000000-0000-0000-0000-000000000001" }; // sentetik
 function deps(over: Partial<SuggestDeps> = {}, env: Record<string, string> = {}): SuggestDeps {
@@ -106,4 +106,19 @@ test("gövdedeki lang başlıktan önceliklidir", async () => {
   const req2 = new Request("http://yerel/", { method: "POST", headers: { Authorization: "Bearer x", "Accept-Language": "tr-TR" }, body: "{}" });
   const viaHeader = await (await handleSuggest(req2, deps())).json();
   assert.equal(viaBody.suggestion, viaHeader.suggestion);
+});
+
+test("büyük gövde ayrıştırılmaz: Content-Length sınırı aşınca lang yok sayılır, yine 200 kural önerisi", async () => {
+  const buyuk = JSON.stringify({ lang: "en", prompt: "x".repeat(MAX_BODY + 10) });
+  const req = new Request("http://yerel/", { method: "POST", headers: { Authorization: "Bearer x", "Content-Length": String(buyuk.length) }, body: buyuk });
+  const b = await (await handleSuggest(req, deps())).json();
+  assert.equal(b.ok, true);
+  assert.match(b.suggestion, /^Genel ipucu/); // en yok sayıldı → varsayılan tr
+});
+
+test("öneri metni 'yapay zekâ değil' etiketini taşır (eski istemci source alanını göstermez)", async () => {
+  const tr = await (await handleSuggest(post({ lang: "tr" }), deps())).json();
+  const en = await (await handleSuggest(post({ lang: "en" }), deps())).json();
+  assert.match(tr.suggestion, /^Genel ipucu \(yapay zekâ değil\): /);
+  assert.match(en.suggestion, /^General tip \(not AI\): /);
 });

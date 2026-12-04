@@ -40,6 +40,7 @@ for (const env of [{}, { AI_ENABLED: "true", AI_PROVIDER: "gemini" }]) {
     if (r.ok) {
       assert.ok(r.suggestion.length > 0);
       assert.ok(!r.suggestion.includes("kullanıcı metni"));
+      assert.match(r.suggestion, /^Genel ipucu \(yapay zekâ değil\): /, "eski ekranda görünen metin kaynağı söyler");
     }
   });
 }

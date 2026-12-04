@@ -48,6 +48,10 @@ export function decideMode(
   return { kind: "provider", provider: g.provider };
 }
 
+export const ETIKET: Record<"tr" | "en", string> = {
+  tr: "Genel ipucu (yapay zekâ değil): ",
+  en: "General tip (not AI): ",
+};
 const KURALLAR: Record<"tr" | "en", readonly string[]> = {
   tr: [
     "Günün en önemli üç işini seç ve ilkine sabah takviminde 30 dakikalık bir blok ayır.",
@@ -68,5 +72,7 @@ export function ruleSuggestion(lang: unknown, now: Date = new Date()): string {
   const l = lang === "en" ? "en" : "tr";
   const list = KURALLAR[l];
   const day = Math.floor(now.getTime() / 86_400_000);
-  return list[((day % list.length) + list.length) % list.length];
+  // Eski Play istemcisi `source` alanını göstermez; etiket metnin içinde olmalı ki kullanıcı
+  // bunun kişisel/yapay zekâ önerisi değil genel ipucu olduğunu görsün.
+  return ETIKET[l] + list[((day % list.length) + list.length) % list.length];
 }
