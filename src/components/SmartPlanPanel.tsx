@@ -14,13 +14,22 @@ const TASK_COLS_BASE: string = "id, title, period, priority, completed";
 export const supabasePlanDb = (): PlanDb => ({
   loadTasks: async (userId, withPlan) => {
     const cols = withPlan ? TASK_COLS_PLAN : TASK_COLS_BASE;
-    const q = supabase.from("tasks").select(cols).eq("user_id", userId).eq("completed", false);
-    // Sınır kesse bile en acil görevler değerlendirilir: son tarihi en yakın olanlar önce (son tarihsizler sonda).
-    const r = await (withPlan
-      ? q.is("planned_start", null).order("due_at", { ascending: true, nullsFirst: false }).order("created_at", { ascending: true })
-      : q.order("created_at", { ascending: true })
-    ).limit(PLAN_ROW_LIMIT);
-    return { data: (r.data ?? null) as Record<string, unknown>[] | null, error: r.error };
+    const base = () => {
+      const q = supabase.from("tasks").select(cols).eq("user_id", userId).eq("completed", false);
+      return withPlan ? q.is("planned_start", null) : q;
+    };
+    // Sınır kesse bile en acil görevler değerlendirilir. Son tarihi olmayanın son tarihi dönemden gelir
+    // (bugün → gün sonu, hafta → hafta sonu, diğerleri daha ileri): her grup ayrı sorgu ve ayrı sınırla okunur.
+    const undated = (b: ReturnType<typeof base>) => (withPlan ? b.is("due_at", null) : b);
+    const parts = await Promise.all([
+      ...(withPlan ? [base().not("due_at", "is", null).order("due_at", { ascending: true })] : []),
+      undated(base()).eq("period", "today").order("created_at", { ascending: true }),
+      undated(base()).eq("period", "week").order("created_at", { ascending: true }),
+      undated(base()).or("period.is.null,and(period.neq.today,period.neq.week)").order("created_at", { ascending: true }),
+    ].map((q) => q.limit(PLAN_ROW_LIMIT)));
+    const failed = parts.find((r) => r.error);
+    if (failed) return { data: null, error: failed.error };
+    return { data: parts.flatMap((r) => (r.data ?? []) as unknown as Record<string, unknown>[]), error: null };
   },
   countStalePlanned: async (userId, beforeIso) => {
     const r = await supabase.from("tasks").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("completed", false).lt("planned_start", beforeIso);
@@ -46,7 +55,7 @@ export function SmartPlanPanel({ userId, db = supabasePlanDb(), now: nowProp }: 
   const [stalePlanned, setStalePlanned] = useState(0);
   const [pending, setPending] = useState<string | null>(null);
   const [now, setNow] = useState<Date>(nowProp ?? new Date());
-  const [done, setDone] = useState<Record<string, "added" | "already" | "unavailable" | "skipped" | "error">>({});
+  const [done, setDone] = useState<Record<string, "added" | "already" | "conflict" | "unavailable" | "skipped" | "error">>({});
   const [loading, setLoading] = useState(false);
   const lang = getActiveLang() === "tr" ? "tr" : "en";
 
@@ -150,6 +159,9 @@ export function SmartPlanPanel({ userId, db = supabasePlanDb(), now: nowProp }: 
                   <p style={{ fontSize: 12, marginTop: 6 }}>
                     <CheckCircle2 size={12} /> {tt({ tr: "Takvimine hatırlatıcı olarak eklendi.", en: "Added to your calendar as a reminder." })}
                   </p>
+                )}
+                {state === "conflict" && (
+                  <p style={{ fontSize: 12, marginTop: 6 }}>{tt({ tr: "Bu saat artık uygun değil (takvimin değişmiş); hiçbir şey eklenmedi. Yeniden hesapla.", en: "This time is no longer free (your calendar changed); nothing was added. Please recalculate." })}</p>
                 )}
                 {state === "already" && (
                   <p style={{ fontSize: 12, marginTop: 6 }}>{tt({ tr: "Bu görev zaten planlanmış; yeni hatırlatıcı eklenmedi.", en: "This task is already planned; no new reminder was added." })}</p>

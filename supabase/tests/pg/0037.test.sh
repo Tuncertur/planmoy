@@ -23,16 +23,26 @@ assert_eq "U1 yalniz kendi satirlari" 0 "$(P -d t -c "set t.uid='$U1'; set role 
 P -d t -c "set t.uid='$U1'; set role authenticated; update tasks set planned_start=now() where title='baskasinin gorevi'" >/dev/null 2>&1
 assert_eq "U2 gorevi degismedi" "" "$(q "select coalesce(planned_start::text,'') from tasks where user_id='$U2'")"
 echo "0037-5 plan_accept: tek islem, tekrar yazmaz, baskasinin gorevine yazmaz"
-q "grant select, insert on calendar_reminders to authenticated; grant usage on schema public to authenticated;" >/dev/null
+q "grant select, insert on calendar_reminders to authenticated; grant select on appointments, events, businesses to authenticated; grant usage on schema public to authenticated;" >/dev/null
 TA=$(q "insert into tasks(user_id,title,duration_min) values ('$U1','kabul gorevi',30) returning id")
 TB=$(q "select id from tasks where user_id='$U2' limit 1")
-A() { P -d t -c "set t.uid='$1'; set role authenticated; select plan_accept('$2', '2026-12-05 15:00+00')" 2>&1 | tail -1; }
+A() { P -d t -c "set t.uid='$1'; set role authenticated; select plan_accept('$2', ${3:-date_trunc('hour', now()) + interval '2 days'})" 2>&1 | tail -1; }
 assert_eq "ilk kabul" ok "$(A $U1 $TA)"
 assert_eq "hatirlatici 1" 1 "$(q "select count(*) from calendar_reminders where user_id='$U1' and title='kabul gorevi'")"
 assert_eq "ikinci kabul yazmaz" not-available "$(A $U1 $TA)"
 assert_eq "hatirlatici hala 1" 1 "$(q "select count(*) from calendar_reminders where user_id='$U1' and title='kabul gorevi'")"
 assert_eq "baskasinin gorevi" not-available "$(A $U1 $TB)"
 assert_eq "U2 hatirlatici yok" 0 "$(q "select count(*) from calendar_reminders where user_id='$U2'")"
+echo "0037-6 kabul aninda takvim yeniden denetlenir: cakisma/gecmis yazilmaz"
+T3=$(q "insert into tasks(user_id,title,duration_min) values ('$U1','cakisan',60) returning id")
+assert_eq "baska planli gorevle cakisma" conflict "$(A $U1 $T3 "date_trunc('hour', now()) + interval '2 days 15 minutes'")"
+q "set session_replication_role = replica; insert into appointments(business_id,professional_id,service_id,customer_name,customer_email,owner_id,starts_at,ends_at,status) values (gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),'m','m@x','$U1', date_trunc('hour', now()) + interval '3 days', date_trunc('hour', now()) + interval '3 days 2 hours','confirmed')" >/dev/null
+assert_eq "randevuyla cakisma" conflict "$(A $U1 $T3 "date_trunc('hour', now()) + interval '3 days 1 hour'")"
+q "set session_replication_role = replica; insert into events(owner_id,title,location,starts_at) values ('$U1','e','l', date_trunc('hour', now()) + interval '4 days')" >/dev/null
+assert_eq "etkinlikle cakisma" conflict "$(A $U1 $T3 "date_trunc('hour', now()) + interval '4 days 30 minutes'")"
+assert_eq "gecmis saat" past "$(A $U1 $T3 "now() - interval '1 hour'")"
+assert_eq "cakismada hicbir sey yazilmadi" "0|" "$(q "select (select count(*) from calendar_reminders where title='cakisan')||'|'||coalesce((select planned_start::text from tasks where id='$T3'),'')")"
+assert_eq "bos saatte kabul" ok "$(A $U1 $T3 "date_trunc('hour', now()) + interval '5 days'")"
 q "revoke insert on calendar_reminders from authenticated" >/dev/null
 TC=$(q "insert into tasks(user_id,title) values ('$U1','atomik') returning id")
 A $U1 $TC >/dev/null

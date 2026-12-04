@@ -130,8 +130,14 @@ export function isMissingFunction(err: { code?: string; message?: string } | nul
  * "unavailable": 0037 henüz yok; tek işlem yapılamadığı için HİÇBİR ŞEY yazılmaz (mükerrer hatırlatıcı riski yok).
  * "error": hiçbir şey yazılmadı, tekrar denenebilir.
  */
-export async function acceptSuggestion(db: PlanDb, _userId: string, s: Suggestion): Promise<"ok" | "already" | "unavailable" | "error"> {
+export async function acceptSuggestion(db: PlanDb, _userId: string, s: Suggestion): Promise<"ok" | "already" | "conflict" | "unavailable" | "error"> {
   const r = await db.acceptRpc(s.taskId, s.start.toISOString());
-  if (!r.error) return r.data === "ok" ? "ok" : r.data === "not-available" ? "already" : "error";
+  if (!r.error) {
+    if (r.data === "ok") return "ok";
+    if (r.data === "not-available") return "already";
+    // Sunucu kabul anında takvimi yeniden denetler: saat artık dolu ya da geçmişse hiçbir şey yazılmaz.
+    if (r.data === "conflict" || r.data === "past") return "conflict";
+    return "error";
+  }
   return isMissingFunction(r.error) ? "unavailable" : "error";
 }

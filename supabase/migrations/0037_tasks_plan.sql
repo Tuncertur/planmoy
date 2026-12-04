@@ -11,13 +11,36 @@ alter table public.tasks add column if not exists planned_start timestamptz;
 -- security invoker: RLS geçerli; yalnız kendi, henüz planlanmamış görevi. İkinci çağrı yeni hatırlatıcı YAZMAZ.
 create or replace function public.plan_accept(p_task uuid, p_start timestamptz)
 returns text language plpgsql security invoker set search_path = public as $$
-declare v_title text;
+declare
+  v_title text;
+  v_dur int;
+  v_end timestamptz;
 begin
-  if p_start is null then return 'invalid'; end if;
-  update public.tasks set planned_start = p_start
+  if p_start is null or auth.uid() is null then return 'invalid'; end if;
+  -- Aynı kullanıcının eşzamanlı kabulleri sırayla işlenir: iki görev aynı boşluğa yazılamaz.
+  perform pg_advisory_xact_lock(hashtext('plan_accept:' || auth.uid()::text));
+  if p_start < now() - interval '5 minutes' then return 'past'; end if;
+  select title, coalesce(duration_min, 30) into v_title, v_dur
+    from public.tasks
    where id = p_task and user_id = auth.uid() and planned_start is null and completed = false
-   returning title into v_title;
+   for update;
   if not found then return 'not-available'; end if;
+  v_end := p_start + make_interval(mins => v_dur);
+  -- Öneri hesaplandıktan sonra takvim değiştiyse yazılmaz (istemci yeniden hesaplar).
+  if exists (select 1 from public.appointments a
+              where a.owner_id = auth.uid() and a.status <> 'cancelled'
+                and a.starts_at < v_end and a.ends_at > p_start)
+     or exists (select 1 from public.events e
+              where e.owner_id = auth.uid()
+                and e.starts_at < v_end and e.starts_at + interval '60 minutes' > p_start)
+     or exists (select 1 from public.tasks t
+              where t.user_id = auth.uid() and t.id <> p_task and t.completed = false
+                and t.planned_start is not null
+                and t.planned_start < v_end
+                and t.planned_start + make_interval(mins => coalesce(t.duration_min, 30)) > p_start) then
+    return 'conflict';
+  end if;
+  update public.tasks set planned_start = p_start where id = p_task;
   insert into public.calendar_reminders(user_id, title, remind_at) values (auth.uid(), v_title, p_start);
   return 'ok';
 end $$;

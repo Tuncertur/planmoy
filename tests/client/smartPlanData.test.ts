@@ -6,7 +6,7 @@ import { planDay, describe } from "../../src/lib/smartPlan.ts";
 const NOW = new Date(2026, 11, 4, 10, 5);
 const iso = (d: number, h: number, m = 0) => new Date(2026, 11, d, h, m).toISOString();
 
-function fakeDb(opts: { planColumns: boolean; tasksError?: boolean; apptError?: boolean; rpc?: "ok" | "not-available" | "missing" | "fail" }) {
+function fakeDb(opts: { planColumns: boolean; tasksError?: boolean; apptError?: boolean; rpc?: "ok" | "not-available" | "conflict" | "past" | "missing" | "fail" }) {
   const calls: string[] = [];
   const db: PlanDb = {
     loadTasks: async (_u, withPlan) => {
@@ -189,4 +189,14 @@ test("planlanacak ve takvimi dolduran görev yoksa zamanı geçmiş planlılar s
   db.countStalePlanned = async () => ({ count: null, error: { message: "ağ" } });
   assert.deepEqual(await loadPlanInput(db, "u1", NOW), { ok: false });
   assert.ok(calls.includes("stale"));
+});
+
+test("kabul: sunucu takvimi yeniden denetler; çakışma/geçmiş saat → conflict, yedek yazma yok", async () => {
+  const s = planDay(rowsToTasks([{ id: "t1", title: "A", duration_min: 30, due_at: iso(5, 18) }]), [], NOW).items[0];
+  if (s.kind !== "slot") return assert.fail();
+  for (const rpc of ["conflict", "past"] as const) {
+    const { db, calls } = fakeDb({ planColumns: true, rpc });
+    assert.equal(await acceptSuggestion(db, "u1", s), "conflict");
+    assert.deepEqual(calls.filter((c) => !c.startsWith("rpc")), []);
+  }
 });
