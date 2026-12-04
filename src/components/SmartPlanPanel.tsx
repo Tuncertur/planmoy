@@ -17,12 +17,12 @@ export const supabasePlanDb = (): PlanDb => ({
     const r = await supabase.from("tasks").select(cols).eq("user_id", userId).eq("completed", false);
     return { data: (r.data ?? null) as Record<string, unknown>[] | null, error: r.error };
   },
-  loadAppointments: async (userId, from, to) =>
-    await supabase.from("appointments").select("starts_at, ends_at, status").eq("owner_id", userId).gte("starts_at", from).lte("starts_at", to),
+  loadAppointments: async (userId, nowIso, to) =>
+    await supabase.from("appointments").select("starts_at, ends_at, status").eq("owner_id", userId).gte("ends_at", nowIso).lte("starts_at", to),
   loadEvents: async (userId, from, to) =>
     await supabase.from("events").select("starts_at").eq("owner_id", userId).gte("starts_at", from).lte("starts_at", to),
   insertReminder: async (userId, title, at) => await supabase.from("calendar_reminders").insert({ user_id: userId, title, remind_at: at }),
-  setPlannedStart: async (userId, taskId, at) => await supabase.from("tasks").update({ planned_start: at }).eq("id", taskId).eq("user_id", userId),
+  acceptRpc: async (taskId, at) => await supabase.rpc("plan_accept", { p_task: taskId, p_start: at }),
 });
 
 export function SmartPlanPanel({ userId, db = supabasePlanDb(), now: nowProp }: { userId: string; db?: PlanDb; now?: Date }) {
@@ -30,7 +30,7 @@ export function SmartPlanPanel({ userId, db = supabasePlanDb(), now: nowProp }: 
   const [loadError, setLoadError] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
   const [now, setNow] = useState<Date>(nowProp ?? new Date());
-  const [done, setDone] = useState<Record<string, "added" | "unmarked" | "skipped" | "error">>({});
+  const [done, setDone] = useState<Record<string, "added" | "already" | "unmarked" | "skipped" | "error">>({});
   const [loading, setLoading] = useState(false);
   const lang = getActiveLang() === "tr" ? "tr" : "en";
 
@@ -99,6 +99,9 @@ export function SmartPlanPanel({ userId, db = supabasePlanDb(), now: nowProp }: 
                   <p style={{ fontSize: 12, marginTop: 6 }}>
                     <CheckCircle2 size={12} /> {tt({ tr: "Takvimine hatırlatıcı olarak eklendi.", en: "Added to your calendar as a reminder." })}
                   </p>
+                )}
+                {state === "already" && (
+                  <p style={{ fontSize: 12, marginTop: 6 }}>{tt({ tr: "Bu görev zaten planlanmış; yeni hatırlatıcı eklenmedi.", en: "This task is already planned; no new reminder was added." })}</p>
                 )}
                 {state === "unmarked" && (
                   <p style={{ fontSize: 12, marginTop: 6 }}>

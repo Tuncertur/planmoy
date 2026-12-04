@@ -733,6 +733,7 @@ function TasksInline({ userId }: { userId: string }) {
   const [draft, setDraft] = useState("");
   const [durationMin, setDurationMin] = useState("");
   const [dueAt, setDueAt] = useState("");
+  const [planNotice, setPlanNotice] = useState(false);
   const [newCategory, setNewCategory] = useState<(typeof taskCategories)[number]>("Kişisel görevler");
   const [filter, setFilter] = useState<TaskPeriod>("today");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
@@ -758,8 +759,13 @@ function TasksInline({ userId }: { userId: string }) {
     if (durationMin) plan.duration_min = Number(durationMin);
     if (dueAt) plan.due_at = new Date(dueAt).toISOString();
     let { error } = await supabase.from("tasks").insert({ ...base, ...plan });
-    if (error && Object.keys(plan).length && isMissingColumn(error)) ({ error } = await supabase.from("tasks").insert(base));
+    let dropped = false;
+    if (error && Object.keys(plan).length && isMissingColumn(error)) {
+      ({ error } = await supabase.from("tasks").insert(base));
+      dropped = !error;
+    }
     if (error) return; // kaydedilemedi: taslak ve alanlar formda kalır
+    setPlanNotice(dropped);
     setDraft("");
     setDurationMin("");
     setDueAt("");
@@ -806,6 +812,9 @@ function TasksInline({ userId }: { userId: string }) {
           <input type="datetime-local" value={dueAt} onChange={(e) => setDueAt(e.target.value)} />
         </label>
       </div>
+      {planNotice && (
+        <p className="task-empty"><span>{tt({ tr: "Görev eklendi, ancak süre ve son tarih bu sürümde henüz kaydedilemiyor.", en: "Task added, but duration and deadline can't be saved in this version yet." })}</span></p>
+      )}
 
       <div className="task-controls">
         <label>

@@ -26,7 +26,7 @@ export function rowsToTasks(rows: Row[] | null | undefined): PlanTask[] {
 }
 
 /** Randevular (iptal edilmemiş) başlangıç-bitişiyle; etkinlikler bitişi olmadığı için 60 dk dolu sayılır. */
-export function rowsToBusy(appointments: Row[] | null | undefined, events: Row[] | null | undefined, eventMin = 60): Busy[] {
+export function rowsToBusy(appointments: Row[] | null | undefined, events: Row[] | null | undefined, eventMin = EVENT_MIN): Busy[] {
   const out: Busy[] = [];
   for (const a of appointments ?? []) {
     if (a.status === "cancelled") continue;
@@ -45,10 +45,14 @@ export function rowsToBusy(appointments: Row[] | null | undefined, events: Row[]
 type Res = { data: Row[] | null; error: { code?: string; message?: string } | null };
 export type PlanDb = {
   loadTasks(userId: string, withPlanColumns: boolean): Promise<Res>;
-  loadAppointments(userId: string, fromIso: string, toIso: string): Promise<Res>;
+  /** Şu an ya da sonrasında BİTEN randevular (devam eden randevu dahil), başlangıcı toIso'dan önce. */
+  loadAppointments(userId: string, nowIso: string, toIso: string): Promise<Res>;
+  /** Bitişi olmayan etkinlikler: başlangıcı fromIso..toIso (fromIso = şimdi − etkinlik süresi). */
   loadEvents(userId: string, fromIso: string, toIso: string): Promise<Res>;
+  /** 0037 plan_accept: görevi işaretle + hatırlatıcı TEK işlemde. */
+  acceptRpc(taskId: string, iso: string): Promise<{ data: unknown; error: { code?: string; message?: string } | null }>;
+  /** Yalnız plan_accept yoksa (0037 uygulanmamış) kullanılır. */
   insertReminder(userId: string, title: string, remindAtIso: string): Promise<{ error: unknown }>;
-  setPlannedStart(userId: string, taskId: string, iso: string): Promise<{ error: unknown }>;
 };
 
 /** Görev sütunu yok hatası (0037 henüz uygulanmamış): yalnız bu durumda eski sütunlarla devam edilir. */
@@ -58,6 +62,7 @@ export function isMissingColumn(err: { code?: string; message?: string } | null 
 }
 
 export const LOAD_DAYS = 14;
+export const EVENT_MIN = 60;
 
 /**
  * 0037 henüz uygulanmamışsa (sütun yok) eski sütunlarla devam eder: süre/son tarih varsayılandan.
@@ -68,20 +73,29 @@ export async function loadPlanInput(db: PlanDb, userId: string, now: Date, days 
   const planColumns = !t.error;
   if (t.error && isMissingColumn(t.error)) t = await db.loadTasks(userId, false);
   const knownUntil = new Date(now.getTime() + days * 24 * 60 * 60_000);
-  const from = new Date(now.getTime() - 24 * 60 * 60_000).toISOString();
-  const [a, e] = await Promise.all([db.loadAppointments(userId, from, knownUntil.toISOString()), db.loadEvents(userId, from, knownUntil.toISOString())]);
+  const evFrom = new Date(now.getTime() - EVENT_MIN * 60_000).toISOString();
+  const [a, e] = await Promise.all([
+    db.loadAppointments(userId, now.toISOString(), knownUntil.toISOString()),
+    db.loadEvents(userId, evFrom, knownUntil.toISOString()),
+  ]);
   if (t.error || a.error || e.error) return { ok: false as const };
   return { ok: true as const, tasks: rowsToTasks(t.data), busy: rowsToBusy(a.data, e.data), planColumns, knownUntil };
 }
 
+export function isMissingFunction(err: { code?: string; message?: string } | null | undefined): boolean {
+  if (!err) return false;
+  return err.code === "PGRST202" || err.code === "42883" || /Could not find the function|function .* does not exist/i.test(err.message ?? "");
+}
+
 /**
- * Kullanıcı "Takvime ekle"ye bastığında: hatırlatıcı ekler, görevi planlandı işaretler.
- * "ok": ikisi de yazıldı. "unmarked": hatırlatıcı eklendi ama görev işaretlenemedi (yeniden önerilebilir).
- * "error": hiçbir şey yazılmadı.
+ * Kullanıcı "Takvime ekle"ye bastığında.
+ * "ok": görev işaretlendi + hatırlatıcı eklendi (tek işlem). "already": görev zaten planlı/erişilemez, hiçbir şey yazılmadı.
+ * "unmarked": 0037 yok; yalnız hatırlatıcı eklendi, görev işaretlenemedi (yeniden önerilebilir). "error": hiçbir şey yazılmadı.
  */
-export async function acceptSuggestion(db: PlanDb, userId: string, s: Suggestion): Promise<"ok" | "unmarked" | "error"> {
-  const r = await db.insertReminder(userId, s.title, s.start.toISOString());
-  if (r.error) return "error";
-  const m = await db.setPlannedStart(userId, s.taskId, s.start.toISOString());
-  return m.error ? "unmarked" : "ok";
+export async function acceptSuggestion(db: PlanDb, userId: string, s: Suggestion): Promise<"ok" | "already" | "unmarked" | "error"> {
+  const r = await db.acceptRpc(s.taskId, s.start.toISOString());
+  if (!r.error) return r.data === "ok" ? "ok" : r.data === "not-available" ? "already" : "error";
+  if (!isMissingFunction(r.error)) return "error";
+  const f = await db.insertReminder(userId, s.title, s.start.toISOString());
+  return f.error ? "error" : "unmarked";
 }

@@ -6,7 +6,7 @@ import { planDay, describe } from "../../src/lib/smartPlan.ts";
 const NOW = new Date(2026, 11, 4, 10, 5);
 const iso = (d: number, h: number, m = 0) => new Date(2026, 11, d, h, m).toISOString();
 
-function fakeDb(opts: { planColumns: boolean; tasksError?: boolean; apptError?: boolean; markError?: boolean }) {
+function fakeDb(opts: { planColumns: boolean; tasksError?: boolean; apptError?: boolean; rpc?: "ok" | "not-available" | "missing" | "fail" }) {
   const calls: string[] = [];
   const db: PlanDb = {
     loadTasks: async (_u, withPlan) => {
@@ -22,10 +22,16 @@ function fakeDb(opts: { planColumns: boolean; tasksError?: boolean; apptError?: 
         error: null,
       };
     },
-    loadAppointments: async () => (calls.push("appts"), opts.apptError ? { data: null, error: { message: "zaman aşımı" } } : { data: [{ starts_at: iso(4, 10), ends_at: iso(4, 15), status: "confirmed" }, { starts_at: iso(4, 15), ends_at: iso(4, 18), status: "cancelled" }], error: null }),
+    loadAppointments: async (_u, nowIso) => (calls.push(`appts>=${nowIso}`), opts.apptError ? { data: null, error: { message: "zaman aşımı" } } : { data: [{ starts_at: iso(4, 10), ends_at: iso(4, 15), status: "confirmed" }, { starts_at: iso(4, 15), ends_at: iso(4, 18), status: "cancelled" }], error: null }),
     loadEvents: async () => (calls.push("events"), { data: [], error: null }),
     insertReminder: async (_u, title, at) => (calls.push(`reminder:${title}@${at}`), { error: null }),
-    setPlannedStart: async (_u, id, at) => (calls.push(`planned:${id}@${at}`), { error: opts.markError ? { message: "x" } : null }),
+    acceptRpc: async (id, at) => {
+      calls.push(`rpc:${id}@${at}`);
+      const m = opts.rpc ?? "ok";
+      if (m === "missing") return { data: null, error: { code: "PGRST202", message: "Could not find the function public.plan_accept" } };
+      if (m === "fail") return { data: null, error: { code: "42501", message: "permission denied" } };
+      return { data: m, error: null };
+    },
   };
   return { db, calls };
 }
@@ -39,7 +45,8 @@ test("uçtan uca (sahte DB): randevu çakışması sonrası kişiye özel öneri
   assert.equal(plan.status, "ok");
   const s = plan.items[0];
   assert.equal(describe(s, NOW, "tr"), "Yarın teslim edilecek 45 dakikalık “Rapor” için bugün 15.00 boş.");
-  assert.ok(!calls.some((c) => c.startsWith("reminder") || c.startsWith("planned")), "kabul edilmeden takvim değişmez");
+  assert.ok(!calls.some((c) => c.startsWith("reminder") || c.startsWith("rpc")), "kabul edilmeden takvim değişmez");
+  assert.ok(calls.includes(`appts>=${NOW.toISOString()}`), "devam eden randevular bitişe göre sorgulanır");
 });
 
 test("0037 uygulanmamışsa: eski sütunlarla devam, varsayılan süre/son tarih", async () => {
@@ -52,22 +59,44 @@ test("0037 uygulanmamışsa: eski sütunlarla devam, varsayılan süre/son tarih
   assert.equal(s.durationMin, 30);
 });
 
-test("kabul: yalnız kullanıcı basınca hatırlatıcı + planned_start", async () => {
+test("kabul: yalnız kullanıcı basınca TEK işlem (plan_accept)", async () => {
   const { db, calls } = fakeDb({ planColumns: true });
   const input = await loadPlanInput(db, "u1", NOW);
   if (!input.ok) return assert.fail("yüklenemedi");
   const s = planDay(input.tasks, input.busy, NOW).items[0];
   assert.equal(s.kind, "slot");
   if (s.kind === "slot") assert.equal(await acceptSuggestion(db, "u1", s), "ok");
-  assert.deepEqual(calls.filter((c) => c.startsWith("reminder") || c.startsWith("planned")), [`reminder:Rapor@${iso(4, 15)}`, `planned:t1@${iso(4, 15)}`]);
+  assert.deepEqual(calls.filter((c) => c.startsWith("reminder") || c.startsWith("rpc")), [`rpc:t1@${iso(4, 15)}`]);
 });
 
-test("kabul: hatırlatıcı eklenemezse planned_start yazılmaz", async () => {
-  const { db, calls } = fakeDb({ planColumns: true });
+test("kabul: plan_accept yoksa (0037 uygulanmamış) yalnız hatırlatıcı → unmarked; o da olmazsa error", async () => {
+  const one = rowsToTasks([{ id: "t1", title: "A", duration_min: 30, due_at: iso(5, 18) }]);
+  const s = planDay(one, [], NOW).items[0];
+  if (s.kind !== "slot") return assert.fail();
+  const { db, calls } = fakeDb({ planColumns: true, rpc: "missing" });
+  assert.equal(await acceptSuggestion(db, "u1", s), "unmarked");
+  assert.ok(calls.some((c) => c.startsWith("reminder")));
   db.insertReminder = async () => ({ error: { message: "x" } });
+  assert.equal(await acceptSuggestion(db, "u1", s), "error");
+});
+
+test("kabul: görev zaten planlı → already, yetki/diğer hata → error; ikisinde de yedek yazma yok", async () => {
   const s = planDay(rowsToTasks([{ id: "t1", title: "A", duration_min: 30, due_at: iso(5, 18) }]), [], NOW).items[0];
-  if (s.kind === "slot") assert.equal(await acceptSuggestion(db, "u1", s), "error");
-  assert.ok(!calls.some((c) => c.startsWith("planned")));
+  if (s.kind !== "slot") return assert.fail();
+  for (const [rpc, want] of [["not-available", "already"], ["fail", "error"]] as const) {
+    const { db, calls } = fakeDb({ planColumns: true, rpc });
+    assert.equal(await acceptSuggestion(db, "u1", s), want);
+    assert.ok(!calls.some((c) => c.startsWith("reminder")));
+  }
+});
+
+test("devam eden randevu (önce başlamış, şimdi sürüyor) boş sayılmaz", async () => {
+  const { db } = fakeDb({ planColumns: true });
+  db.loadAppointments = async () => ({ data: [{ starts_at: iso(4, 9), ends_at: iso(4, 11, 30), status: "confirmed" }], error: null });
+  const input = await loadPlanInput(db, "u1", NOW);
+  if (!input.ok) return assert.fail();
+  const s = planDay(input.tasks, input.busy, NOW).items[0];
+  assert.equal(s.kind === "slot" && s.start.getTime(), new Date(2026, 11, 4, 11, 30).getTime());
 });
 
 test("rowsToBusy: iptal randevu ve bozuk tarih yok sayılır, etkinlik 60 dk", () => {
@@ -99,12 +128,6 @@ test("görev okumada sütun dışı hata → eski sütunlara düşülmez, öneri
   const { db, calls } = fakeDb({ planColumns: true, tasksError: true });
   assert.deepEqual(await loadPlanInput(db, "u1", NOW), { ok: false });
   assert.ok(!calls.includes("tasks:false"));
-});
-
-test("kabul: hatırlatıcı eklendi ama görev işaretlenemedi → unmarked (başarı gibi gösterilmez)", async () => {
-  const { db } = fakeDb({ planColumns: true, markError: true });
-  const s = planDay(rowsToTasks([{ id: "t1", title: "A", duration_min: 30, due_at: iso(5, 18) }]), [], NOW).items[0];
-  if (s.kind === "slot") assert.equal(await acceptSuggestion(db, "u1", s), "unmarked");
 });
 
 test("isMissingColumn yalnız sütun hatalarını tanır", () => {

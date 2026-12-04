@@ -22,4 +22,20 @@ q "create or replace function auth.uid() returns uuid language sql stable as \$\
 assert_eq "U1 yalniz kendi satirlari" 0 "$(P -d t -c "set t.uid='$U1'; set role authenticated; select count(*) from tasks where user_id='$U2'" | tail -1)"
 P -d t -c "set t.uid='$U1'; set role authenticated; update tasks set planned_start=now() where title='baskasinin gorevi'" >/dev/null 2>&1
 assert_eq "U2 gorevi degismedi" "" "$(q "select coalesce(planned_start::text,'') from tasks where user_id='$U2'")"
+echo "0037-5 plan_accept: tek islem, tekrar yazmaz, baskasinin gorevine yazmaz"
+q "grant select, insert on calendar_reminders to authenticated; grant usage on schema public to authenticated;" >/dev/null
+TA=$(q "insert into tasks(user_id,title,duration_min) values ('$U1','kabul gorevi',30) returning id")
+TB=$(q "select id from tasks where user_id='$U2' limit 1")
+A() { P -d t -c "set t.uid='$1'; set role authenticated; select plan_accept('$2', '2026-12-05 15:00+00')" 2>&1 | tail -1; }
+assert_eq "ilk kabul" ok "$(A $U1 $TA)"
+assert_eq "hatirlatici 1" 1 "$(q "select count(*) from calendar_reminders where user_id='$U1' and title='kabul gorevi'")"
+assert_eq "ikinci kabul yazmaz" not-available "$(A $U1 $TA)"
+assert_eq "hatirlatici hala 1" 1 "$(q "select count(*) from calendar_reminders where user_id='$U1' and title='kabul gorevi'")"
+assert_eq "baskasinin gorevi" not-available "$(A $U1 $TB)"
+assert_eq "U2 hatirlatici yok" 0 "$(q "select count(*) from calendar_reminders where user_id='$U2'")"
+q "revoke insert on calendar_reminders from authenticated" >/dev/null
+TC=$(q "insert into tasks(user_id,title) values ('$U1','atomik') returning id")
+A $U1 $TC >/dev/null
+assert_eq "hatirlatici yazilamazsa isaret de geri alinir" "" "$(q "select coalesce(planned_start::text,'') from tasks where id='$TC'")"
+r=$(P -d t -c "set role anon; select plan_accept('$TA', now())" >/dev/null 2>&1 && echo kabul || echo red); assert_eq "anon red" red "$r"
 summary
