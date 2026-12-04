@@ -153,3 +153,16 @@ test("knownUntil son tarihten önceyse metin 'son tarihe kadar yok' DEMEZ, arana
   const full = planDay([task({ id: "a", durationMin: 90, dueAt: at(4, 20) })], [{ start: at(4, 10), end: at(4, 21) }], NOW, { knownUntil: at(18, 0) }).items[0];
   assert.ok(full.kind === "no-slot" && full.searchedUntil === undefined, "son tarihe kadar arandıysa işaret yok");
 });
+
+test("son tarihi geçmiş görevler kotayı doldurmaz: boşluk bulunan görev önce önerilir", () => {
+  const old = [1, 2, 3].map((i) => task({ id: `eski${i}`, durationMin: 30, dueAt: at(3, 9 + i) }));
+  const r = planDay([...old, task({ id: "yeni", durationMin: 30, dueAt: at(5, 18) })], [], NOW);
+  assert.equal(r.items[0].taskId, "yeni");
+  assert.equal(r.items[0].kind, "slot");
+  assert.equal(r.items.length, 3);
+  assert.ok(r.items.slice(1).every((i) => i.kind === "no-slot"));
+});
+
+test("açık görevlerin hepsi planlıysa 'görev yok' değil all-planned", () => {
+  assert.deepEqual(planDay([task({ id: "p", durationMin: 30, plannedStart: at(4, 12) })], [], NOW), { status: "all-planned", items: [] });
+});

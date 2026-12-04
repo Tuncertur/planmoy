@@ -13,6 +13,7 @@ const t: Record<string, string> = {
   "Couldn't add it, please try again.": "No se pudo añadir, inténtalo de nuevo.",
   "Duration": "Duración",
   "The task couldn't be saved; what you typed is still in the form. Please try again.": "No se pudo guardar la tarea; lo que escribiste sigue en el formulario. Inténtalo de nuevo.",
+  "All your open tasks are already planned in your calendar. Add a new task to see a time suggestion here.": "Todas tus tareas abiertas ya están planificadas en tu calendario. Añade una tarea nueva para ver aquí una sugerencia de horario.",
   "Not set": "Sin definir",
   "Deadline": "Fecha límite",
   "Smart Plan works out free time, task durations and deadlines on your device; nothing is sent to an outside AI service. Your calendar only changes when you accept.": "El Plan inteligente calcula el tiempo libre, la duración de las tareas y las fechas límite en tu dispositivo; no se envía nada a ningún servicio de IA externo. Tu calendario solo cambia si aceptas.",

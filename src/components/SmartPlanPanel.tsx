@@ -92,6 +92,12 @@ export function SmartPlanPanel({ userId, db = supabasePlanDb(), now: nowProp }: 
         </p>
       )}
 
+      {plan?.status === "all-planned" && (
+        <p style={{ marginTop: 10, fontSize: 13 }}>
+          {tt({ tr: "Açık görevlerinin hepsi zaten takvimde planlı. Yeni görev ekleyince burada zaman önerisi görünür.", en: "All your open tasks are already planned in your calendar. Add a new task to see a time suggestion here." })}
+        </p>
+      )}
+
       {plan?.status === "ok" &&
         plan.items.map((item: Suggestion | NoSlot) => {
           const state = done[item.taskId];

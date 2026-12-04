@@ -50,6 +50,7 @@ export type NoSlot = {
 
 export type PlanResult =
   | { status: "no-tasks"; items: [] }
+  | { status: "all-planned"; items: [] } // açık görev var ama hepsi zaten takvimde
   | { status: "ok"; items: Array<Suggestion | NoSlot> };
 
 const MIN = 60_000;
@@ -130,14 +131,17 @@ export function planDay(tasks: PlanTask[], busyIn: Busy[], now: Date, opts: Plan
         (PRIORITY[a.t.priority ?? "medium"] ?? 1) - (PRIORITY[b.t.priority ?? "medium"] ?? 1) ||
         a.dur - b.dur,
     );
-  if (!candidates.length) return { status: "no-tasks", items: [] };
+  if (!candidates.length) return open.length ? { status: "all-planned", items: [] } : { status: "no-tasks", items: [] };
 
   const start = ceilToStep(now, stepMin);
-  const items: Array<Suggestion | NoSlot> = [];
+  // Boşluk bulunanlar önce gelir; son tarihi geçmiş görevler kotayı doldurup diğer önerileri engellemez.
+  const slots: Suggestion[] = [];
+  const misses: NoSlot[] = [];
+  const overdue: NoSlot[] = [];
   for (const c of candidates) {
-    if (items.length >= maxS) break;
+    if (slots.length >= maxS) break;
     if (c.due <= start) {
-      items.push({ kind: "no-slot", taskId: c.t.id, title: c.t.title, durationMin: c.dur, dueAt: c.due, freeMinBeforeDue: 0 });
+      overdue.push({ kind: "no-slot", taskId: c.t.id, title: c.t.title, durationMin: c.dur, dueAt: c.due, freeMinBeforeDue: 0 });
       continue;
     }
     const searchEnd = opts.knownUntil && opts.knownUntil < c.due ? opts.knownUntil : c.due;
@@ -168,15 +172,15 @@ export function planDay(tasks: PlanTask[], busyIn: Busy[], now: Date, opts: Plan
       }
     }
     if (placed) {
-      items.push(placed);
+      slots.push(placed);
       busy.push({ start: placed.start, end: placed.end }); // aynı boşluğu iki göreve verme
     } else {
       const ns: NoSlot = { kind: "no-slot", taskId: c.t.id, title: c.t.title, durationMin: c.dur, dueAt: c.due, freeMinBeforeDue: Math.floor(longest) };
       if (searchEnd < c.due) ns.searchedUntil = searchEnd;
-      items.push(ns);
+      misses.push(ns);
     }
   }
-  return { status: "ok", items };
+  return { status: "ok", items: [...slots, ...misses, ...overdue].slice(0, maxS) };
 }
 
 function clampDur(d: number | null | undefined, def: number): number {
