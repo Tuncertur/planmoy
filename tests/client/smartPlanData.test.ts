@@ -154,7 +154,7 @@ test("planlı görevler ayrı sorgu: sınıra ulaşırsa kesim noktası son plan
   db.loadPlannedTasks = async () => ({ data: [
     { id: "p1", title: "P1", planned_start: iso(4, 12), duration_min: 30 },
     { id: "p2", title: "P2", planned_start: iso(5, 12), duration_min: 30 },
-  ], error: null });
+  ], error: null, truncated: true });
   const input = await loadPlanInput(db, "u1", NOW, 14, 2);
   if (!input.ok) return assert.fail();
   assert.equal(input.knownUntil.getTime(), new Date(2026, 11, 5, 12).getTime());

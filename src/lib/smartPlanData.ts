@@ -131,7 +131,7 @@ export async function loadPlanInput(db: PlanDb, userId: string, now: Date, days 
   ]);
   if (t.error || p.error || a.error || e.error) return { ok: false as const };
   // Planlı görevler artan sıralı: sınıra ulaşıldıysa takvim yalnız son dönen planlı başlangıca kadar tam bilinir.
-  for (const cut of [truncatedAt(a.data, rowLimit), truncatedAt(e.data, rowLimit), truncatedAt(p.data, rowLimit, "planned_start")]) {
+  for (const cut of [truncatedAt(a.data, rowLimit), truncatedAt(e.data, rowLimit), p.truncated ? truncatedAt(p.data, 1, "planned_start") : null]) {
     if (cut) knownUntil = new Date(Math.max(now.getTime(), Math.min(knownUntil.getTime(), cut.getTime())));
   }
   // Planlı zamanı 12 saatten önce geçmiş ama tamamlanmamış görevler kapsam dışında kalmaz: yeniden planlanacak aday

@@ -27,9 +27,10 @@ export const supabasePlanDb = (): PlanDb => ({
         .lt("planned_start", beforeIso).order("planned_start", { ascending: false }).order("id", { ascending: true }).range(from, to));
   },
   loadPlannedTasks: async (userId, sinceIso) => {
-    const r = await supabase.from("tasks").select(TASK_COLS_PLAN).eq("user_id", userId).eq("completed", false)
-      .gte("planned_start", sinceIso).order("planned_start", { ascending: true }).limit(PLAN_ROW_LIMIT);
-    return { data: (r.data ?? null) as Record<string, unknown>[] | null, error: r.error };
+    // Sayfalı: bitmiş bloklar çok olsa da ilerideki planlar okunur.
+    return pageAll((from, to) =>
+      supabase.from("tasks").select(TASK_COLS_PLAN).eq("user_id", userId).eq("completed", false)
+        .gte("planned_start", sinceIso).order("planned_start", { ascending: true }).order("id", { ascending: true }).range(from, to));
   },
   loadAppointments: async (userId, nowIso, to) =>
     await supabase.from("appointments").select("starts_at, ends_at, status").eq("owner_id", userId).gte("ends_at", nowIso).lte("starts_at", to)
@@ -41,7 +42,9 @@ export const supabasePlanDb = (): PlanDb => ({
 });
 
 export function SmartPlanPanel({ userId, db = supabasePlanDb(), now: nowProp }: { userId: string; db?: PlanDb; now?: Date }) {
-  const [plan, setPlan] = useState<PlanResult | null>(null);
+  // Plan, hesaplandığı hesapla birlikte tutulur: hesap değişince eski hesabın görevleri ilk render'da bile gösterilmez.
+  const [planOf, setPlanOf] = useState<{ uid: string; result: PlanResult } | null>(null);
+  const plan = planOf && planOf.uid === userId ? planOf.result : null;
   const [loadError, setLoadError] = useState(false);
   const [tasksTruncated, setTasksTruncated] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
@@ -55,7 +58,7 @@ export function SmartPlanPanel({ userId, db = supabasePlanDb(), now: nowProp }: 
   async function refresh() {
     const my = ++reqSeq.current;
     setLoading(true);
-    setPlan(null); // yeniden hesaplanırken eski öneri gösterilmez/kabul edilemez
+    setPlanOf(null); // yeniden hesaplanırken eski öneri gösterilmez/kabul edilemez
     setLoadError(false);
     const t = nowProp ?? new Date();
     let input: Awaited<ReturnType<typeof loadPlanInput>>;
@@ -68,7 +71,7 @@ export function SmartPlanPanel({ userId, db = supabasePlanDb(), now: nowProp }: 
     setNow(t);
     setLoadError(!input.ok);
     setTasksTruncated(input.ok && input.tasksTruncated);
-    setPlan(input.ok ? planDay(input.tasks, input.busy, t, { knownUntil: input.knownUntil }) : null);
+    setPlanOf(input.ok ? { uid: userId, result: planDay(input.tasks, input.busy, t, { knownUntil: input.knownUntil }) } : null);
     setDone({});
     setLoading(false);
   }
