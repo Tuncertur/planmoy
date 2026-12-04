@@ -1,5 +1,7 @@
 // Planmoy — ru çevirileri. Anahtar = İngilizce metin (tt() sözlüğündeki `en`). Eksik anahtar İngilizceye düşer.
 const t: Record<string, string> = {
+  "Your calendar couldn't be read right now, so no suggestion is shown to avoid a wrong time. Recalculate in a moment.": "Сейчас не удалось прочитать календарь, поэтому предложение не показывается, чтобы не указать неверное время. Пересчитайте чуть позже.",
+  "Reminder added, but the task couldn't be marked as planned; it may be suggested again when you recalculate.": "Напоминание добавлено, но задачу не удалось отметить как запланированную; при пересчёте она может быть предложена снова.",
   "Smart Plan": "Умный план",
   "Calculating…": "Расчёт…",
   "Recalculate": "Пересчитать",

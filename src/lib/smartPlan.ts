@@ -23,6 +23,7 @@ export type PlanOptions = {
   horizonDays?: number; // son tarihi olmayan görevlerde bakılacak gün; varsayılan 7
   defaultDurationMin?: number; // varsayılan 30
   maxSuggestions?: number; // varsayılan 3
+  knownUntil?: Date; // takvim verisinin yüklendiği son an; bunun ötesine öneri verilmez (bilinmeyen saat "boş" sayılmaz)
 };
 
 export type Suggestion = {
@@ -138,7 +139,8 @@ export function planDay(tasks: PlanTask[], busyIn: Busy[], now: Date, opts: Plan
       items.push({ kind: "no-slot", taskId: c.t.id, title: c.t.title, durationMin: c.dur, dueAt: c.due, freeMinBeforeDue: 0 });
       continue;
     }
-    const wins = freeWindows(start, c.due, busy, dayStartHour, dayEndHour);
+    const searchEnd = opts.knownUntil && opts.knownUntil < c.due ? opts.knownUntil : c.due;
+    const wins = searchEnd > start ? freeWindows(start, searchEnd, busy, dayStartHour, dayEndHour) : [];
     let placed: Suggestion | null = null;
     let longest = 0;
     for (const w of wins) {

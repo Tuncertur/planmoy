@@ -133,3 +133,10 @@ test("dış açıklama verisi: başlık/isim/not YOK, yalnız sayılar ve kodlar
   assert.doesNotMatch(json, /Ayşe|Yılmaz|ilaç|kontrol|title|taskId|"a"/);
   assert.deepEqual(opts[0], { kind: "slot", durationMin: 45, startsInMin: 10, dueInMin: 1915, urgent: false, movedPastConflict: false });
 });
+
+test("knownUntil: takvim verisinin ötesine öneri verilmez (son tarih daha ileride olsa da)", () => {
+  const r = planDay([task({ id: "a", durationMin: 60, dueAt: at(28, 18) })], [{ start: at(4, 9), end: at(6, 21) }], NOW, { knownUntil: at(6, 23) });
+  assert.equal(r.items[0].kind, "no-slot");
+  const r2 = planDay([task({ id: "a", durationMin: 60, dueAt: at(28, 18) })], [{ start: at(4, 9), end: at(6, 21) }], NOW, { knownUntil: at(8, 0) });
+  assert.equal(r2.items[0].kind === "slot" && r2.items[0].start.getTime(), at(7, 9).getTime());
+});

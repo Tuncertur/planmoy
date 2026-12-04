@@ -23,6 +23,7 @@ import { CalendarScreen } from "./CalendarScreen";
 import { SportsScreen } from "./SportsScreen";
 import { SpaceScreen } from "./SpaceScreen";
 import { IntelligenceScreen } from "./IntelligenceScreen";
+import { isMissingColumn } from "../lib/smartPlanData";
 import { EventsScreen } from "./EventsScreen";
 import { AssistantFab } from "../components/AssistantFab";
 import { TodayHighlights } from "../components/TodayHighlights";
@@ -756,8 +757,9 @@ function TasksInline({ userId }: { userId: string }) {
     const plan: Record<string, unknown> = {};
     if (durationMin) plan.duration_min = Number(durationMin);
     if (dueAt) plan.due_at = new Date(dueAt).toISOString();
-    const { error } = await supabase.from("tasks").insert({ ...base, ...plan });
-    if (error && Object.keys(plan).length) await supabase.from("tasks").insert(base);
+    let { error } = await supabase.from("tasks").insert({ ...base, ...plan });
+    if (error && Object.keys(plan).length && isMissingColumn(error)) ({ error } = await supabase.from("tasks").insert(base));
+    if (error) return; // kaydedilemedi: taslak ve alanlar formda kalır
     setDraft("");
     setDurationMin("");
     setDueAt("");

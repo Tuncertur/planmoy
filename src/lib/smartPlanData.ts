@@ -44,28 +44,44 @@ export function rowsToBusy(appointments: Row[] | null | undefined, events: Row[]
 // Supabase istemcisinin burada kullanılan kısmı (testte sahtesi verilir).
 type Res = { data: Row[] | null; error: { code?: string; message?: string } | null };
 export type PlanDb = {
-  loadTasks(withPlanColumns: boolean): Promise<Res>;
+  loadTasks(userId: string, withPlanColumns: boolean): Promise<Res>;
   loadAppointments(userId: string, fromIso: string, toIso: string): Promise<Res>;
   loadEvents(userId: string, fromIso: string, toIso: string): Promise<Res>;
   insertReminder(userId: string, title: string, remindAtIso: string): Promise<{ error: unknown }>;
-  setPlannedStart(taskId: string, iso: string): Promise<{ error: unknown }>;
+  setPlannedStart(userId: string, taskId: string, iso: string): Promise<{ error: unknown }>;
 };
 
-/** 0037 henüz uygulanmamışsa (sütun yok) eski sütunlarla devam eder: süre/son tarih varsayılandan. */
-export async function loadPlanInput(db: PlanDb, userId: string, now: Date, horizonDays = 7) {
-  let t = await db.loadTasks(true);
-  const planColumns = !t.error;
-  if (!planColumns) t = await db.loadTasks(false);
-  const to = new Date(now.getTime() + horizonDays * 24 * 60 * 60_000).toISOString();
-  const from = new Date(now.getTime() - 24 * 60 * 60_000).toISOString();
-  const [a, e] = await Promise.all([db.loadAppointments(userId, from, to), db.loadEvents(userId, from, to)]);
-  return { tasks: rowsToTasks(t.data), busy: rowsToBusy(a.data, e.data), planColumns };
+/** Görev sütunu yok hatası (0037 henüz uygulanmamış): yalnız bu durumda eski sütunlarla devam edilir. */
+export function isMissingColumn(err: { code?: string; message?: string } | null | undefined): boolean {
+  if (!err) return false;
+  return err.code === "42703" || err.code === "PGRST204" || /column .* does not exist|Could not find the .* column/i.test(err.message ?? "");
 }
 
-/** Kullanıcı "Takvime ekle"ye bastığında: hatırlatıcı ekler, görevi planlandı işaretler. */
-export async function acceptSuggestion(db: PlanDb, userId: string, s: Suggestion): Promise<"ok" | "error"> {
+export const LOAD_DAYS = 14;
+
+/**
+ * 0037 henüz uygulanmamışsa (sütun yok) eski sütunlarla devam eder: süre/son tarih varsayılandan.
+ * Takvim (randevu/etkinlik) okunamazsa öneri ÜRETİLMEZ: bilinmeyen saat "boş" gösterilmez.
+ */
+export async function loadPlanInput(db: PlanDb, userId: string, now: Date, days = LOAD_DAYS) {
+  let t = await db.loadTasks(userId, true);
+  const planColumns = !t.error;
+  if (t.error && isMissingColumn(t.error)) t = await db.loadTasks(userId, false);
+  const knownUntil = new Date(now.getTime() + days * 24 * 60 * 60_000);
+  const from = new Date(now.getTime() - 24 * 60 * 60_000).toISOString();
+  const [a, e] = await Promise.all([db.loadAppointments(userId, from, knownUntil.toISOString()), db.loadEvents(userId, from, knownUntil.toISOString())]);
+  if (t.error || a.error || e.error) return { ok: false as const };
+  return { ok: true as const, tasks: rowsToTasks(t.data), busy: rowsToBusy(a.data, e.data), planColumns, knownUntil };
+}
+
+/**
+ * Kullanıcı "Takvime ekle"ye bastığında: hatırlatıcı ekler, görevi planlandı işaretler.
+ * "ok": ikisi de yazıldı. "unmarked": hatırlatıcı eklendi ama görev işaretlenemedi (yeniden önerilebilir).
+ * "error": hiçbir şey yazılmadı.
+ */
+export async function acceptSuggestion(db: PlanDb, userId: string, s: Suggestion): Promise<"ok" | "unmarked" | "error"> {
   const r = await db.insertReminder(userId, s.title, s.start.toISOString());
   if (r.error) return "error";
-  await db.setPlannedStart(s.taskId, s.start.toISOString()); // 0037 yoksa sessizce atlanır; hatırlatıcı yine eklenmiştir
-  return "ok";
+  const m = await db.setPlannedStart(userId, s.taskId, s.start.toISOString());
+  return m.error ? "unmarked" : "ok";
 }

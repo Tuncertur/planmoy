@@ -1,17 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { acceptSuggestion, loadPlanInput, rowsToBusy, rowsToTasks, type PlanDb } from "../../src/lib/smartPlanData.ts";
+import { acceptSuggestion, isMissingColumn, loadPlanInput, rowsToBusy, rowsToTasks, type PlanDb } from "../../src/lib/smartPlanData.ts";
 import { planDay, describe } from "../../src/lib/smartPlan.ts";
 
 const NOW = new Date(2026, 11, 4, 10, 5);
 const iso = (d: number, h: number, m = 0) => new Date(2026, 11, d, h, m).toISOString();
 
-function fakeDb(opts: { planColumns: boolean }) {
+function fakeDb(opts: { planColumns: boolean; tasksError?: boolean; apptError?: boolean; markError?: boolean }) {
   const calls: string[] = [];
   const db: PlanDb = {
-    loadTasks: async (withPlan) => {
+    loadTasks: async (_u, withPlan) => {
       calls.push(`tasks:${withPlan}`);
       if (withPlan && !opts.planColumns) return { data: null, error: { code: "42703", message: "column tasks.duration_min does not exist" } };
+      if (opts.tasksError) return { data: null, error: { code: "08006", message: "ağ" } };
       return {
         data: [
           withPlan
@@ -21,10 +22,10 @@ function fakeDb(opts: { planColumns: boolean }) {
         error: null,
       };
     },
-    loadAppointments: async () => (calls.push("appts"), { data: [{ starts_at: iso(4, 10), ends_at: iso(4, 15), status: "confirmed" }, { starts_at: iso(4, 15), ends_at: iso(4, 18), status: "cancelled" }], error: null }),
+    loadAppointments: async () => (calls.push("appts"), opts.apptError ? { data: null, error: { message: "zaman aşımı" } } : { data: [{ starts_at: iso(4, 10), ends_at: iso(4, 15), status: "confirmed" }, { starts_at: iso(4, 15), ends_at: iso(4, 18), status: "cancelled" }], error: null }),
     loadEvents: async () => (calls.push("events"), { data: [], error: null }),
     insertReminder: async (_u, title, at) => (calls.push(`reminder:${title}@${at}`), { error: null }),
-    setPlannedStart: async (id, at) => (calls.push(`planned:${id}@${at}`), { error: null }),
+    setPlannedStart: async (_u, id, at) => (calls.push(`planned:${id}@${at}`), { error: opts.markError ? { message: "x" } : null }),
   };
   return { db, calls };
 }
@@ -32,7 +33,9 @@ function fakeDb(opts: { planColumns: boolean }) {
 test("uçtan uca (sahte DB): randevu çakışması sonrası kişiye özel öneri, takvime yazma yok", async () => {
   const { db, calls } = fakeDb({ planColumns: true });
   const input = await loadPlanInput(db, "u1", NOW);
-  const plan = planDay(input.tasks, input.busy, NOW);
+  assert.ok(input.ok);
+  if (!input.ok) return;
+  const plan = planDay(input.tasks, input.busy, NOW, { knownUntil: input.knownUntil });
   assert.equal(plan.status, "ok");
   const s = plan.items[0];
   assert.equal(describe(s, NOW, "tr"), "Yarın teslim edilecek 45 dakikalık “Rapor” için bugün 15.00 boş.");
@@ -43,7 +46,8 @@ test("0037 uygulanmamışsa: eski sütunlarla devam, varsayılan süre/son tarih
   const { db, calls } = fakeDb({ planColumns: false });
   const input = await loadPlanInput(db, "u1", NOW);
   assert.deepEqual(calls.slice(0, 2), ["tasks:true", "tasks:false"]);
-  assert.equal(input.planColumns, false);
+  assert.ok(input.ok && input.planColumns === false);
+  if (!input.ok) return;
   const s = planDay(input.tasks, input.busy, NOW).items[0];
   assert.equal(s.durationMin, 30);
 });
@@ -51,6 +55,7 @@ test("0037 uygulanmamışsa: eski sütunlarla devam, varsayılan süre/son tarih
 test("kabul: yalnız kullanıcı basınca hatırlatıcı + planned_start", async () => {
   const { db, calls } = fakeDb({ planColumns: true });
   const input = await loadPlanInput(db, "u1", NOW);
+  if (!input.ok) return assert.fail("yüklenemedi");
   const s = planDay(input.tasks, input.busy, NOW).items[0];
   assert.equal(s.kind, "slot");
   if (s.kind === "slot") assert.equal(await acceptSuggestion(db, "u1", s), "ok");
@@ -78,9 +83,34 @@ test("Akıllı Plan dış istek yapmaz (fetch gözcüsü)", async () => {
   try {
     const { db } = fakeDb({ planColumns: true });
     const input = await loadPlanInput(db, "u1", NOW);
-    planDay(input.tasks, input.busy, NOW);
+    if (input.ok) planDay(input.tasks, input.busy, NOW);
   } finally {
     globalThis.fetch = orig;
   }
   assert.equal(n, 0);
+});
+
+test("takvim (randevu) okunamazsa öneri üretilmez: bilinmeyen saat boş sayılmaz", async () => {
+  const { db } = fakeDb({ planColumns: true, apptError: true });
+  assert.deepEqual(await loadPlanInput(db, "u1", NOW), { ok: false });
+});
+
+test("görev okumada sütun dışı hata → eski sütunlara düşülmez, öneri yok", async () => {
+  const { db, calls } = fakeDb({ planColumns: true, tasksError: true });
+  assert.deepEqual(await loadPlanInput(db, "u1", NOW), { ok: false });
+  assert.ok(!calls.includes("tasks:false"));
+});
+
+test("kabul: hatırlatıcı eklendi ama görev işaretlenemedi → unmarked (başarı gibi gösterilmez)", async () => {
+  const { db } = fakeDb({ planColumns: true, markError: true });
+  const s = planDay(rowsToTasks([{ id: "t1", title: "A", duration_min: 30, due_at: iso(5, 18) }]), [], NOW).items[0];
+  if (s.kind === "slot") assert.equal(await acceptSuggestion(db, "u1", s), "unmarked");
+});
+
+test("isMissingColumn yalnız sütun hatalarını tanır", () => {
+  assert.equal(isMissingColumn({ code: "42703" }), true);
+  assert.equal(isMissingColumn({ code: "PGRST204", message: "Could not find the 'duration_min' column of 'tasks'" }), true);
+  assert.equal(isMissingColumn({ code: "23514", message: "check constraint" }), false);
+  assert.equal(isMissingColumn({ message: "ağ hatası" }), false);
+  assert.equal(isMissingColumn(null), false);
 });

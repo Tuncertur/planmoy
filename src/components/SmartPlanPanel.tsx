@@ -12,9 +12,9 @@ const TASK_COLS_PLAN: string = "id, title, period, priority, completed, duration
 const TASK_COLS_BASE: string = "id, title, period, priority, completed";
 
 export const supabasePlanDb = (): PlanDb => ({
-  loadTasks: async (withPlan) => {
+  loadTasks: async (userId, withPlan) => {
     const cols = withPlan ? TASK_COLS_PLAN : TASK_COLS_BASE;
-    const r = await supabase.from("tasks").select(cols).eq("completed", false);
+    const r = await supabase.from("tasks").select(cols).eq("user_id", userId).eq("completed", false);
     return { data: (r.data ?? null) as Record<string, unknown>[] | null, error: r.error };
   },
   loadAppointments: async (userId, from, to) =>
@@ -22,13 +22,15 @@ export const supabasePlanDb = (): PlanDb => ({
   loadEvents: async (userId, from, to) =>
     await supabase.from("events").select("starts_at").eq("owner_id", userId).gte("starts_at", from).lte("starts_at", to),
   insertReminder: async (userId, title, at) => await supabase.from("calendar_reminders").insert({ user_id: userId, title, remind_at: at }),
-  setPlannedStart: async (taskId, at) => await supabase.from("tasks").update({ planned_start: at }).eq("id", taskId),
+  setPlannedStart: async (userId, taskId, at) => await supabase.from("tasks").update({ planned_start: at }).eq("id", taskId).eq("user_id", userId),
 });
 
 export function SmartPlanPanel({ userId, db = supabasePlanDb(), now: nowProp }: { userId: string; db?: PlanDb; now?: Date }) {
   const [plan, setPlan] = useState<PlanResult | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [pending, setPending] = useState<string | null>(null);
   const [now, setNow] = useState<Date>(nowProp ?? new Date());
-  const [done, setDone] = useState<Record<string, "added" | "skipped" | "error">>({});
+  const [done, setDone] = useState<Record<string, "added" | "unmarked" | "skipped" | "error">>({});
   const [loading, setLoading] = useState(false);
   const lang = getActiveLang() === "tr" ? "tr" : "en";
 
@@ -37,7 +39,8 @@ export function SmartPlanPanel({ userId, db = supabasePlanDb(), now: nowProp }: 
     const t = nowProp ?? new Date();
     const input = await loadPlanInput(db, userId, t);
     setNow(t);
-    setPlan(planDay(input.tasks, input.busy, t));
+    setLoadError(!input.ok);
+    setPlan(input.ok ? planDay(input.tasks, input.busy, t, { knownUntil: input.knownUntil }) : null);
     setDone({});
     setLoading(false);
   }
@@ -46,8 +49,11 @@ export function SmartPlanPanel({ userId, db = supabasePlanDb(), now: nowProp }: 
   }, [userId]);
 
   async function accept(s: Suggestion) {
+    if (pending) return; // çift dokunuşta ikinci hatırlatıcı yazılmaz
+    setPending(s.taskId);
     const r = await acceptSuggestion(db, userId, s);
-    setDone((d) => ({ ...d, [s.taskId]: r === "ok" ? "added" : "error" }));
+    setPending(null);
+    setDone((d) => ({ ...d, [s.taskId]: r === "ok" ? "added" : r }));
   }
 
   return (
@@ -58,6 +64,12 @@ export function SmartPlanPanel({ userId, db = supabasePlanDb(), now: nowProp }: 
           <RefreshCw size={14} /> {loading ? tt({ tr: "Hesaplanıyor…", en: "Calculating…" }) : tt({ tr: "Yeniden hesapla", en: "Recalculate" })}
         </button>
       </div>
+
+      {loadError && (
+        <p style={{ marginTop: 10, fontSize: 13 }}>
+          {tt({ tr: "Takvimin şu an okunamadı; yanlış saat önermemek için öneri gösterilmiyor. Biraz sonra yeniden hesapla.", en: "Your calendar couldn't be read right now, so no suggestion is shown to avoid a wrong time. Recalculate in a moment." })}
+        </p>
+      )}
 
       {plan?.status === "no-tasks" && (
         <p style={{ marginTop: 10, fontSize: 13 }}>
@@ -75,7 +87,7 @@ export function SmartPlanPanel({ userId, db = supabasePlanDb(), now: nowProp }: 
                 <strong style={{ fontSize: 13 }}>{describe(item, now, lang)}</strong>
                 {item.kind === "slot" && !state && (
                   <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-                    <button className="primary-button" style={{ padding: "4px 10px" }} onClick={() => accept(item)}>
+                    <button className="primary-button" style={{ padding: "4px 10px" }} onClick={() => accept(item)} disabled={pending !== null}>
                       <CalendarPlus size={14} /> {tt({ tr: "Takvime ekle", en: "Add to calendar" })}
                     </button>
                     <button className="secondary-button" style={{ padding: "4px 10px" }} onClick={() => setDone((d) => ({ ...d, [item.taskId]: "skipped" }))}>
@@ -86,6 +98,11 @@ export function SmartPlanPanel({ userId, db = supabasePlanDb(), now: nowProp }: 
                 {state === "added" && (
                   <p style={{ fontSize: 12, marginTop: 6 }}>
                     <CheckCircle2 size={12} /> {tt({ tr: "Takvimine hatırlatıcı olarak eklendi.", en: "Added to your calendar as a reminder." })}
+                  </p>
+                )}
+                {state === "unmarked" && (
+                  <p style={{ fontSize: 12, marginTop: 6 }}>
+                    {tt({ tr: "Hatırlatıcı eklendi, ancak görev planlandı olarak işaretlenemedi; yeniden hesaplarsan tekrar önerilebilir.", en: "Reminder added, but the task couldn't be marked as planned; it may be suggested again when you recalculate." })}
                   </p>
                 )}
                 {state === "error" && <p style={{ fontSize: 12, marginTop: 6 }}>{tt({ tr: "Eklenemedi, tekrar dene.", en: "Couldn't add it, please try again." })}</p>}
