@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CalendarPlus, CheckCircle2, Clock, RefreshCw, X } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { getActiveLang, tt } from "../lib/i18n";
 import { describe, planDay, type NoSlot, type PlanResult, type Suggestion } from "../lib/smartPlan";
-import { acceptSuggestion, loadPlanInput, type PlanDb } from "../lib/smartPlanData";
+import { acceptSuggestion, loadPlanInput, PLAN_ROW_LIMIT, type PlanDb } from "../lib/smartPlanData";
 
 // Akıllı Plan (Y-G6): sağlayıcısız, cihazda hesaplanır; herkes için (yaş/AI tercihinden bağımsız) çalışır.
 // Takvime yazma yalnız kullanıcı "Takvime ekle"ye bastığında.
@@ -14,13 +14,17 @@ const TASK_COLS_BASE: string = "id, title, period, priority, completed";
 export const supabasePlanDb = (): PlanDb => ({
   loadTasks: async (userId, withPlan) => {
     const cols = withPlan ? TASK_COLS_PLAN : TASK_COLS_BASE;
-    const r = await supabase.from("tasks").select(cols).eq("user_id", userId).eq("completed", false);
+    const q = supabase.from("tasks").select(cols).eq("user_id", userId).eq("completed", false);
+    // Planlı görevler (dolu saat) önce gelir; satır sınırı kesse bile kesim noktası loadPlanInput'ta bilinir.
+    const r = await (withPlan ? q.order("planned_start", { ascending: true, nullsFirst: false }) : q).limit(PLAN_ROW_LIMIT);
     return { data: (r.data ?? null) as Record<string, unknown>[] | null, error: r.error };
   },
   loadAppointments: async (userId, nowIso, to) =>
-    await supabase.from("appointments").select("starts_at, ends_at, status").eq("owner_id", userId).gte("ends_at", nowIso).lte("starts_at", to),
+    await supabase.from("appointments").select("starts_at, ends_at, status").eq("owner_id", userId).gte("ends_at", nowIso).lte("starts_at", to)
+      .order("starts_at", { ascending: true }).limit(PLAN_ROW_LIMIT),
   loadEvents: async (userId, from, to) =>
-    await supabase.from("events").select("starts_at").eq("owner_id", userId).gte("starts_at", from).lte("starts_at", to),
+    await supabase.from("events").select("starts_at").eq("owner_id", userId).gte("starts_at", from).lte("starts_at", to)
+      .order("starts_at", { ascending: true }).limit(PLAN_ROW_LIMIT),
   acceptRpc: async (taskId, at) => await supabase.rpc("plan_accept", { p_task: taskId, p_start: at }),
 });
 
@@ -33,12 +37,16 @@ export function SmartPlanPanel({ userId, db = supabasePlanDb(), now: nowProp }: 
   const [loading, setLoading] = useState(false);
   const lang = getActiveLang() === "tr" ? "tr" : "en";
 
+  // Her yükleme bir sıra numarası alır; geciken (eski hesap ya da eski istek) yanıt ekrana yazılmaz.
+  const reqSeq = useRef(0);
   async function refresh() {
+    const my = ++reqSeq.current;
     setLoading(true);
     setPlan(null); // yeniden hesaplanırken eski öneri gösterilmez/kabul edilemez
     setLoadError(false);
     const t = nowProp ?? new Date();
     const input = await loadPlanInput(db, userId, t);
+    if (my !== reqSeq.current) return; // bu arada hesap değişti ya da yeni yükleme başladı
     setNow(t);
     setLoadError(!input.ok);
     setPlan(input.ok ? planDay(input.tasks, input.busy, t, { knownUntil: input.knownUntil }) : null);
@@ -47,6 +55,9 @@ export function SmartPlanPanel({ userId, db = supabasePlanDb(), now: nowProp }: 
   }
   useEffect(() => {
     refresh();
+    return () => {
+      reqSeq.current++; // hesap değişti/bileşen kalktı: uçuştaki yanıt yok sayılır
+    };
   }, [userId]);
 
   async function accept(s: Suggestion) {

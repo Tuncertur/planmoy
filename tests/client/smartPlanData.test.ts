@@ -133,3 +133,29 @@ test("isMissingColumn yalnız sütun hatalarını tanır", () => {
   assert.equal(isMissingColumn({ message: "ağ hatası" }), false);
   assert.equal(isMissingColumn(null), false);
 });
+
+test("satır sınırına ulaşan randevu sonucu: takvim yalnız son dönen randevuya kadar bilinir, sonrası boş önerilmez", async () => {
+  const { db } = fakeDb({ planColumns: true });
+  db.loadAppointments = async () => ({ data: [{ starts_at: iso(4, 10), ends_at: iso(4, 15) }, { starts_at: iso(4, 15), ends_at: iso(4, 21) }], error: null });
+  const input = await loadPlanInput(db, "u1", NOW, 14, 2);
+  if (!input.ok) return assert.fail();
+  assert.equal(input.knownUntil.getTime(), new Date(2026, 11, 4, 15).getTime());
+  const s = planDay(input.tasks, input.busy, NOW, { knownUntil: input.knownUntil }).items[0];
+  assert.equal(s.kind, "no-slot", "kesilen sonuçtan sonraki saat boş sayılmaz");
+  const full = await loadPlanInput(db, "u1", NOW, 14, 3);
+  assert.ok(full.ok && full.knownUntil.getTime() > new Date(2026, 11, 5).getTime(), "sınır altında tam aralık");
+});
+
+test("satır sınırına ulaşan görev sonucu, son satır planlıysa kesim noktası planlı başlangıçtır", async () => {
+  const { db } = fakeDb({ planColumns: true });
+  db.loadAppointments = async () => ({ data: [], error: null });
+  db.loadTasks = async () => ({ data: [
+    { id: "p1", title: "P1", planned_start: iso(4, 12), duration_min: 30 },
+    { id: "p2", title: "P2", planned_start: iso(5, 12), duration_min: 30 },
+  ], error: null });
+  const input = await loadPlanInput(db, "u1", NOW, 14, 2);
+  assert.ok(input.ok && input.knownUntil.getTime() === new Date(2026, 11, 5, 12).getTime());
+  db.loadTasks = async () => ({ data: [{ id: "p1", title: "P1", planned_start: iso(4, 12) }, { id: "x", title: "X" }], error: null });
+  const all = await loadPlanInput(db, "u1", NOW, 14, 2);
+  assert.ok(all.ok && all.knownUntil.getTime() > new Date(2026, 11, 10).getTime(), "son satır planlı değilse tüm planlılar dönmüş");
+});

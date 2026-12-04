@@ -61,22 +61,45 @@ export function isMissingColumn(err: { code?: string; message?: string } | null 
 
 export const LOAD_DAYS = 14;
 export const EVENT_MIN = 60;
+/** Randevu/etkinlik sorgusu başına satır sınırı (sunucu üst sınırının altında). Sorgular starts_at'e göre artan sıralı. */
+export const PLAN_ROW_LIMIT = 500;
+
+/**
+ * Sonuç sınıra ulaştıysa liste kesilmiş olabilir: takvim yalnız dönen son satırın başlangıcına kadar
+ * tam bilinir. Bu ana kadar her satır döndü; sonrası bilinmiyor sayılır (boş önerilmez).
+ */
+function truncatedAt(rows: Row[] | null, limit: number, key = "starts_at"): Date | null {
+  if (!rows || rows.length < limit) return null;
+  let last: Date | null = null;
+  for (const r of rows) {
+    const s = toDate(r[key]);
+    if (s && (!last || s > last)) last = s;
+  }
+  return last;
+}
 
 /**
  * 0037 henüz uygulanmamışsa (sütun yok) eski sütunlarla devam eder: süre/son tarih varsayılandan.
  * Takvim (randevu/etkinlik) okunamazsa öneri ÜRETİLMEZ: bilinmeyen saat "boş" gösterilmez.
  */
-export async function loadPlanInput(db: PlanDb, userId: string, now: Date, days = LOAD_DAYS) {
+export async function loadPlanInput(db: PlanDb, userId: string, now: Date, days = LOAD_DAYS, rowLimit = PLAN_ROW_LIMIT) {
   let t = await db.loadTasks(userId, true);
   const planColumns = !t.error;
   if (t.error && isMissingColumn(t.error)) t = await db.loadTasks(userId, false);
-  const knownUntil = new Date(now.getTime() + days * 24 * 60 * 60_000);
+  let knownUntil = new Date(now.getTime() + days * 24 * 60 * 60_000);
   const evFrom = new Date(now.getTime() - EVENT_MIN * 60_000).toISOString();
   const [a, e] = await Promise.all([
     db.loadAppointments(userId, now.toISOString(), knownUntil.toISOString()),
     db.loadEvents(userId, evFrom, knownUntil.toISOString()),
   ]);
   if (t.error || a.error || e.error) return { ok: false as const };
+  // Görevler planned_start'a göre artan (boşlar sonda) gelir: kesilmişse ve son satır planlıysa, planlı görevler
+  // yalnız o ana kadar tam bilinir. Son satır planlı değilse tüm planlı görevler dönmüştür.
+  const lastTask = t.data && t.data.length >= rowLimit ? t.data[t.data.length - 1] : null;
+  const taskCut = lastTask && toDate(lastTask.planned_start) ? truncatedAt(t.data, rowLimit, "planned_start") : null;
+  for (const cut of [truncatedAt(a.data, rowLimit), truncatedAt(e.data, rowLimit), taskCut]) {
+    if (cut) knownUntil = new Date(Math.max(now.getTime(), Math.min(knownUntil.getTime(), cut.getTime())));
+  }
   return { ok: true as const, tasks: rowsToTasks(t.data), busy: rowsToBusy(a.data, e.data), planColumns, knownUntil };
 }
 
