@@ -1,11 +1,18 @@
 import { tt } from "./i18n";
 import { isNativeApp } from "./paddle";
 
+/** Sunucu yapay zekâyı kapalı bildirdi mi (sağlayıcı yok / kapı kapalı / yetişkin kaydı yok). */
+export function isAiOff(reason: string | undefined): boolean {
+  return reason === "missing-key" || reason === "ai-off" || reason === "adult-required";
+}
+
 /** AI isteği reddedilince kullanıcıya doğru ve dürüst mesaj. Mağaza uygulamasında (Apple 3.1.1) satın almaya yönlendirme YOKTUR. */
 export function aiErrorMessage(reason: string | undefined, fallback?: string): string {
   switch (reason) {
     case "missing-key":
-      return tt({ tr: "AI sağlayıcısı (Gemini) henüz yapılandırılmadı.", en: "AI provider (Gemini) isn't configured yet." });
+    case "ai-off":
+    case "adult-required":
+      return tt({ tr: "Yapay zekâ önerileri şu an kapalı. Takvim, görevler ve randevular çalışmaya devam eder.", en: "AI suggestions are turned off right now. Calendar, tasks and appointments keep working." });
     case "free-plan":
       return isNativeApp()
         ? tt({ tr: "Yapay zekâ önerileri bu hesapta kullanılamıyor.", en: "AI suggestions aren't available on this account." })

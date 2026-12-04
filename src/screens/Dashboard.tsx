@@ -15,6 +15,7 @@ import { DistrictSearch } from "../components/DistrictSearch";
 import { LocationBadge } from "../components/LocationBadge";
 import { supabase } from "../lib/supabase";
 import { askAi } from "../lib/ai";
+import { isAiOff } from "../lib/aiMessage";
 import { NotesScreen } from "./NotesScreen";
 import { DiscoverScreen } from "./DiscoverScreen";
 import { StyleSyncScreen } from "./StyleSyncScreen";
@@ -501,7 +502,7 @@ function PersonalView({
       "Kullanıcının bugünkü odağı: takvim, görevler ve kişisel bakım dengesi."
     );
     if (!result.ok) {
-      setAiState(result.reason === "missing-key" ? "missing-key" : "error");
+      setAiState(isAiOff(result.reason) ? "missing-key" : "error");
       return;
     }
     setAiText(result.suggestion);
@@ -595,13 +596,13 @@ function PersonalView({
               <small>{tt({ tr: "akış puanı", en: "flow score" })}</small>
             </span>
           </div>
-          <p className="focus-copy">{tt({ tr: "Takvim, görevler ve kişisel bakım dengeni Gemini ile değerlendir.", en: "Let Gemini weigh your calendar, tasks, and personal balance." })}</p>
+          <p className="focus-copy">{tt({ tr: "Takvim, görevler ve kişisel bakım dengeni değerlendir.", en: "Weigh your calendar, tasks, and personal balance." })}</p>
           <button className="primary-button" onClick={askFlow} disabled={aiState === "loading"}>
             {aiState === "loading" ? tt({ tr: "Düşünüyor…", en: "Thinking…" }) : tt({ tr: "Yapay zeka önerisi al", en: "Get AI advice" })} <Sparkles size={16} />
           </button>
           {aiState === "missing-key" && (
             <p className="suggestion" role="status">
-              {tt({ tr: "AI sağlayıcısı (Gemini) henüz yapılandırılmadı.", en: "The AI provider (Gemini) isn't configured yet." })}
+              {tt({ tr: "Yapay zekâ önerileri şu an kapalı. Takvim, görevler ve randevular çalışmaya devam eder.", en: "AI suggestions are turned off right now. Calendar, tasks and appointments keep working." })}
             </p>
           )}
           {aiState === "error" && (
@@ -1076,7 +1077,7 @@ function BusinessSuggestionsPanel() {
       "İşletme henüz yeni kuruldu, randevu ve müşteri verisi sınırlı olabilir."
     );
     if (!result.ok) {
-      setState(result.reason === "missing-key" ? "missing-key" : "error");
+      setState(isAiOff(result.reason) ? "missing-key" : "error");
       return;
     }
     setText(result.suggestion);
@@ -1089,7 +1090,7 @@ function BusinessSuggestionsPanel() {
       <button className="primary-button" onClick={ask} disabled={state === "loading"}>
         <Sparkles size={16} /> {state === "loading" ? tt({ tr: "Düşünüyor…", en: "Thinking…" }) : tt({ tr: "Öneri al", en: "Get a suggestion" })}
       </button>
-      {state === "missing-key" && <p className="suggestion">{tt({ tr: "AI sağlayıcısı (Gemini) henüz yapılandırılmadı.", en: "AI provider (Gemini) isn't configured yet." })}</p>}
+      {state === "missing-key" && <p className="suggestion">{tt({ tr: "Yapay zekâ önerileri şu an kapalı. Takvim, görevler ve randevular çalışmaya devam eder.", en: "AI suggestions are turned off right now. Calendar, tasks and appointments keep working." })}</p>}
       {state === "error" && <p className="suggestion">{tt({ tr: "Öneri alınamadı.", en: "Couldn't get a suggestion." })}</p>}
       {state === "ready" && <p className="suggestion">{text}</p>}
     </section>

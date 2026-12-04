@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Building2, Bus, Car, Compass, MapPin, Plane, Sparkles, TrainFront, Utensils } from "lucide-react";
 import { useLocationSource } from "../lib/useLocationSource";
 import { askAi } from "../lib/ai";
+import { isAiOff } from "../lib/aiMessage";
 import { refreshTravelDataForAddress } from "../lib/useTravelData";
 import { supabase } from "../lib/supabase";
 import { tt } from "../lib/i18n";
@@ -53,7 +54,7 @@ export function TripPlannerScreen({ userId }: { userId: string }) {
     const result = await askAi(system, prompt);
     setBusy(false);
     if (!result.ok) {
-      setStatus(result.reason === "missing-key" ? "missing-key" : "error");
+      setStatus(isAiOff(result.reason) ? "missing-key" : "error");
       return;
     }
     setPlan(result.suggestion);
@@ -181,7 +182,7 @@ export function TripPlannerScreen({ userId }: { userId: string }) {
         </a>
       </div>
 
-      {status === "missing-key" && <p className="suggestion">{tt({ tr: "AI sağlayıcısı (Gemini) henüz yapılandırılmadı.", en: "AI provider (Gemini) isn't configured yet." })}</p>}
+      {status === "missing-key" && <p className="suggestion">{tt({ tr: "Yapay zekâ önerileri şu an kapalı. Takvim, görevler ve randevular çalışmaya devam eder.", en: "AI suggestions are turned off right now. Calendar, tasks and appointments keep working." })}</p>}
       {status === "error" && <p className="suggestion">{tt({ tr: "Plan alınamadı, tekrar dene.", en: "Couldn't get a plan, try again." })}</p>}
       {plan && (
         <div className="orbit-card p-4">
