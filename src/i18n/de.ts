@@ -16,6 +16,7 @@ const t: Record<string, string> = {
   "You have no open tasks to plan. Add tasks with a duration and deadline to see time suggestions here.": "Du hast keine offenen Aufgaben zum Planen. Füge Aufgaben mit Dauer und Frist hinzu, um hier Zeitvorschläge zu sehen.",
   "This time is no longer free (your calendar changed); nothing was added. Please recalculate.": "Diese Zeit ist nicht mehr frei (dein Kalender hat sich geändert); es wurde nichts hinzugefügt. Bitte neu berechnen.",
   "You have a very large number of open tasks; not all could be read, so suggestions were calculated from the tasks that were.": "Du hast sehr viele offene Aufgaben; nicht alle konnten gelesen werden, daher wurden die Vorschläge aus den gelesenen berechnet.",
+  "The connection dropped, so we don't know if it was added. Recalculate: if it was, the task now shows as planned (trying again won't create a duplicate reminder).": "Die Verbindung wurde unterbrochen, daher ist unklar, ob es hinzugefügt wurde. Neu berechnen: Falls ja, erscheint die Aufgabe jetzt als geplant (ein erneuter Versuch erzeugt keine doppelte Erinnerung).",
   "Not set": "Nicht festgelegt",
   "Deadline": "Frist",
   "Smart Plan works out free time, task durations and deadlines on your device; nothing is sent to an outside AI service. Your calendar only changes when you accept.": "Der Smarte Plan berechnet freie Zeiten, Aufgabendauern und Fristen auf deinem Gerät; es werden keine Daten an einen externen KI-Dienst gesendet. Dein Kalender ändert sich nur, wenn du zustimmst.",

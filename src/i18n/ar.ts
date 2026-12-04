@@ -16,6 +16,7 @@ const t: Record<string, string> = {
   "You have no open tasks to plan. Add tasks with a duration and deadline to see time suggestions here.": "ليست لديك مهام مفتوحة لتخطيطها. أضف مهام بمدة وموعد نهائي لترى اقتراحات للوقت هنا.",
   "This time is no longer free (your calendar changed); nothing was added. Please recalculate.": "هذا الوقت لم يعد متاحًا (تغيّر تقويمك)؛ لم تتم إضافة أي شيء. يُرجى إعادة الحساب.",
   "You have a very large number of open tasks; not all could be read, so suggestions were calculated from the tasks that were.": "لديك عدد كبير جدًا من المهام المفتوحة؛ تعذّرت قراءتها كلها، لذا حُسبت الاقتراحات من المهام التي قُرئت.",
+  "The connection dropped, so we don't know if it was added. Recalculate: if it was, the task now shows as planned (trying again won't create a duplicate reminder).": "انقطع الاتصال، لذا لا نعرف ما إذا تمت الإضافة. أعد الحساب: إن تمت، تظهر المهمة الآن كمخطط لها (إعادة المحاولة لا تُنشئ تذكيرًا مكررًا).",
   "Not set": "غير محدد",
   "Deadline": "الموعد النهائي",
   "Smart Plan works out free time, task durations and deadlines on your device; nothing is sent to an outside AI service. Your calendar only changes when you accept.": "تحسب الخطة الذكية الأوقات المتاحة ومدد المهام والمواعيد النهائية على جهازك؛ ولا يُرسل أي شيء إلى خدمة ذكاء اصطناعي خارجية. لا يتغير تقويمك إلا إذا وافقت.",

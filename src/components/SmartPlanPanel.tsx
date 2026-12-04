@@ -49,7 +49,7 @@ export function SmartPlanPanel({ userId, db = supabasePlanDb(), now: nowProp }: 
   const [tasksTruncated, setTasksTruncated] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
   const [now, setNow] = useState<Date>(nowProp ?? new Date());
-  const [done, setDone] = useState<Record<string, "added" | "already" | "conflict" | "unavailable" | "skipped" | "error">>({});
+  const [done, setDone] = useState<Record<string, "added" | "already" | "conflict" | "unavailable" | "skipped" | "error" | "unknown">>({});
   const [loading, setLoading] = useState(false);
   const lang = getActiveLang() === "tr" ? "tr" : "en";
 
@@ -86,11 +86,11 @@ export function SmartPlanPanel({ userId, db = supabasePlanDb(), now: nowProp }: 
     if (pending || loading) return; // çift dokunuşta ikinci hatırlatıcı yazılmaz
     const my = reqSeq.current; // hesap değişirse/yeniden yüklenirse bu yanıt yeni görünüme yazılmaz
     setPending(s.taskId);
-    let r: Awaited<ReturnType<typeof acceptSuggestion>>;
+    let r: Awaited<ReturnType<typeof acceptSuggestion>> | "unknown";
     try {
       r = await acceptSuggestion(db, userId, s);
     } catch {
-      r = "error";
+      r = "unknown"; // yanıt alınamadı: sunucu yazmış olabilir, "eklenemedi" denmez
     } finally {
       setPending(null);
     }
@@ -153,6 +153,9 @@ export function SmartPlanPanel({ userId, db = supabasePlanDb(), now: nowProp }: 
                   <p style={{ fontSize: 12, marginTop: 6 }}>
                     <CheckCircle2 size={12} /> {tt({ tr: "Takvimine hatırlatıcı olarak eklendi.", en: "Added to your calendar as a reminder." })}
                   </p>
+                )}
+                {state === "unknown" && (
+                  <p style={{ fontSize: 12, marginTop: 6 }}>{tt({ tr: "Bağlantı koptu; eklenip eklenmediği bilinmiyor. Yeniden hesapla: eklendiyse görev artık planlı görünür (tekrar denemek çift hatırlatıcı oluşturmaz).", en: "The connection dropped, so we don't know if it was added. Recalculate: if it was, the task now shows as planned (trying again won't create a duplicate reminder)." })}</p>
                 )}
                 {state === "conflict" && (
                   <p style={{ fontSize: 12, marginTop: 6 }}>{tt({ tr: "Bu saat artık uygun değil (takvimin değişmiş); hiçbir şey eklenmedi. Yeniden hesapla.", en: "This time is no longer free (your calendar changed); nothing was added. Please recalculate." })}</p>

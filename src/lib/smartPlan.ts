@@ -64,6 +64,12 @@ function ceilToStep(d: Date, stepMin: number): Date {
   return new Date(Math.ceil(d.getTime() / ms) * ms);
 }
 
+function addDays(d: Date, n: number): Date {
+  const x = new Date(d);
+  x.setDate(x.getDate() + n);
+  return x;
+}
+
 function endOfDay(d: Date): Date {
   const e = new Date(d);
   e.setHours(23, 59, 0, 0);
@@ -74,8 +80,9 @@ function endOfDay(d: Date): Date {
 export function effectiveDue(task: PlanTask, now: Date, horizonDays: number): Date {
   if (task.dueAt && !Number.isNaN(task.dueAt.getTime())) return task.dueAt;
   if (task.period === "today") return endOfDay(now);
-  if (task.period === "week") return endOfDay(addMin(now, 6 * 24 * 60));
-  return endOfDay(addMin(now, (horizonDays - 1) * 24 * 60));
+  // Yerel takvim günü olarak ilerlenir (yaz saati geçişinde 24 saat ≠ 1 gün).
+  if (task.period === "week") return endOfDay(addDays(now, 6));
+  return endOfDay(addDays(now, horizonDays - 1));
 }
 
 const PRIORITY: Record<string, number> = { high: 0, medium: 1, low: 2 };

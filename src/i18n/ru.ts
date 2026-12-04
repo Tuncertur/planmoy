@@ -16,6 +16,7 @@ const t: Record<string, string> = {
   "You have no open tasks to plan. Add tasks with a duration and deadline to see time suggestions here.": "Нет открытых задач для планирования. Добавьте задачи с длительностью и сроком, чтобы увидеть здесь предложения по времени.",
   "This time is no longer free (your calendar changed); nothing was added. Please recalculate.": "Это время уже занято (календарь изменился); ничего не добавлено. Пересчитайте.",
   "You have a very large number of open tasks; not all could be read, so suggestions were calculated from the tasks that were.": "У вас очень много открытых задач; прочитать все не удалось, поэтому предложения рассчитаны по прочитанным.",
+  "The connection dropped, so we don't know if it was added. Recalculate: if it was, the task now shows as planned (trying again won't create a duplicate reminder).": "Соединение прервалось, поэтому неизвестно, добавлено ли. Пересчитайте: если добавлено, задача теперь отображается как запланированная (повторная попытка не создаст дубликат напоминания).",
   "Not set": "Не указано",
   "Deadline": "Срок",
   "Smart Plan works out free time, task durations and deadlines on your device; nothing is sent to an outside AI service. Your calendar only changes when you accept.": "Умный план рассчитывает свободное время, длительность задач и сроки на вашем устройстве; ничего не отправляется во внешний ИИ-сервис. Календарь меняется только с вашего согласия.",

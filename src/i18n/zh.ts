@@ -16,6 +16,7 @@ const t: Record<string, string> = {
   "You have no open tasks to plan. Add tasks with a duration and deadline to see time suggestions here.": "你没有需要安排的未完成任务。添加带时长和截止时间的任务，即可在此看到时间建议。",
   "This time is no longer free (your calendar changed); nothing was added. Please recalculate.": "该时间已不再空闲（你的日历已变更）；未添加任何内容。请重新计算。",
   "You have a very large number of open tasks; not all could be read, so suggestions were calculated from the tasks that were.": "你的未完成任务非常多；未能全部读取，因此建议仅根据已读取的任务计算。",
+  "The connection dropped, so we don't know if it was added. Recalculate: if it was, the task now shows as planned (trying again won't create a duplicate reminder).": "连接中断，无法确定是否已添加。请重新计算：如已添加，该任务现在会显示为已安排（重试不会产生重复提醒）。",
   "Not set": "未设置",
   "Deadline": "截止时间",
   "Smart Plan works out free time, task durations and deadlines on your device; nothing is sent to an outside AI service. Your calendar only changes when you accept.": "智能计划在你的设备上计算空闲时间、任务时长和截止时间；不会向任何外部 AI 服务发送数据。只有在你接受后，日历才会更改。",

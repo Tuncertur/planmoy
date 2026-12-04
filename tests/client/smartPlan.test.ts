@@ -174,3 +174,12 @@ test("bugün/yarın dışındaki gün tarihle yazılır (aynı hafta günü iki 
   assert.match(describe(s, NOW, "tr"), /pazartesi 07\.12 09\.00 boş/);
   assert.match(describe(s, NOW, "en"), /Monday 12\/07 at 09:00/);
 });
+
+test("effectiveDue yerel takvim günüyle ilerler (yaz saati geçişinde de gün sonu)", async () => {
+  const { effectiveDue } = await import("../../src/lib/smartPlan.ts");
+  const now = new Date(2026, 2, 27, 0, 30); // Avrupa'da 29 Mart yaz saati geçişini kapsayan hafta
+  const d = effectiveDue({ id: "w", title: "w", period: "week" }, now, 7);
+  assert.deepEqual([d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes()], [2026, 3, 2, 23, 59]);
+  const h = effectiveDue({ id: "h", title: "h" }, now, 7);
+  assert.equal(h.getDate(), 2);
+});
