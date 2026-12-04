@@ -46,10 +46,10 @@ test("oturum yoksa (401) eski istemci hata fırlatmaz, genel mesaj gösterir", a
   assert.match(aiErrorMessage("provider-error"), /alınamıyor/);
 });
 
-test("fonksiyon kaynağı: kapalı yanıt biçimi ve dış istek yokluğu sabit", () => {
-  const src = readFileSync(new URL("../../supabase/functions/ai-suggest/index.ts", import.meta.url), "utf8");
-  assert.match(src, /json\(\{ ok: false, reason: gate\.reason, suggestion: null \}\)/);
-  assert.match(src, /json\(\{ ok: false, reason: "ai-off", suggestion: null \}\)/);
-  assert.doesNotMatch(src, /generativelanguage|googleapis|GEMINI|google\/generative/); // yorumdaki "Gemini kaldırıldı" notu hariç
-  assert.doesNotMatch(src, /\bfetch\s*\(/);
+test("fonksiyon kaynağı: dış istek yokluğu sabit (yanıt biçimi playEskiIstemciHandler.test.ts'te gerçek işleyiciyle sınanır)", () => {
+  for (const f of ["index.ts", "handler.ts"]) {
+    const src = readFileSync(new URL(`../../supabase/functions/ai-suggest/${f}`, import.meta.url), "utf8");
+    assert.doesNotMatch(src, /generativelanguage|googleapis|GEMINI|google\/generative/); // yorumdaki "Gemini kaldırıldı" notu hariç
+    assert.doesNotMatch(src, /\bfetch\s*\(/);
+  }
 });
