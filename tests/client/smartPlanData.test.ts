@@ -6,7 +6,7 @@ import { planDay, describe } from "../../src/lib/smartPlan.ts";
 const NOW = new Date(2026, 11, 4, 10, 5);
 const iso = (d: number, h: number, m = 0) => new Date(2026, 11, d, h, m).toISOString();
 
-function fakeDb(opts: { planColumns: boolean; tasksError?: boolean; apptError?: boolean; rpc?: "ok" | "not-available" | "conflict" | "past" | "missing" | "fail" }) {
+function fakeDb(opts: { planColumns: boolean; tasksError?: boolean; apptError?: boolean; rpc?: "ok" | "not-available" | "conflict" | "past" | "missing" | "fail" | "network" }) {
   const calls: string[] = [];
   const db: PlanDb = {
     loadTasks: async (_u, withPlan) => {
@@ -31,6 +31,7 @@ function fakeDb(opts: { planColumns: boolean; tasksError?: boolean; apptError?: 
       const m = opts.rpc ?? "ok";
       if (m === "missing") return { data: null, error: { code: "PGRST202", message: "Could not find the function public.plan_accept" } };
       if (m === "fail") return { data: null, error: { code: "42501", message: "permission denied" } };
+      if (m === "network") return { data: null, error: { message: "TypeError: Failed to fetch" } };
       return { data: m, error: null };
     },
   };
@@ -245,4 +246,18 @@ test("aynı görev iki sorguda gelirse (arada planlandı) planlı satır kazanı
   if (!input.ok) return assert.fail();
   assert.equal(input.tasks.filter((t) => t.id === "t1").length, 1);
   assert.equal(planDay(input.tasks, input.busy, NOW).status, "all-planned");
+});
+
+test("kabul: kodsuz (ağ) hata → unknown ('eklenemedi' denmez); kodlu red → error", async () => {
+  const s = planDay(rowsToTasks([{ id: "t1", title: "A", duration_min: 30, due_at: iso(5, 18) }]), [], NOW).items[0];
+  if (s.kind !== "slot") return assert.fail();
+  assert.equal(await acceptSuggestion(fakeDb({ planColumns: true, rpc: "network" }).db, "u1", s), "unknown");
+  assert.equal(await acceptSuggestion(fakeDb({ planColumns: true, rpc: "fail" }).db, "u1", s), "error");
+});
+
+test("planlı görev sorgusu kesildiyse kullanıcıya eksik liste söylenir", async () => {
+  const { db } = fakeDb({ planColumns: true });
+  db.loadPlannedTasks = async () => ({ data: [{ id: "p", title: "P", planned_start: iso(4, 12) }], error: null, truncated: true });
+  const input = await loadPlanInput(db, "u1", NOW);
+  assert.ok(input.ok && input.tasksTruncated);
 });

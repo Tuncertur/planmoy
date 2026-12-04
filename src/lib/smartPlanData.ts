@@ -162,7 +162,7 @@ export async function loadPlanInput(db: PlanDb, userId: string, now: Date, days 
   const recent = p.data ?? [];
   const replan = [...(s.data ?? []), ...recent.filter(ended)].map((r) => ({ ...r, planned_start: null }));
   const unplanned = planColumns ? (t.data ?? []).filter((r) => r.planned_start == null) : (t.data ?? []);
-  const tasksTruncated = !!(t.truncated || s.truncated);
+  const tasksTruncated = !!(t.truncated || s.truncated || p.truncated);
   return { ok: true as const, tasks: rowsToTasks(mergeById(recent.filter((r) => !ended(r)), [...unplanned, ...replan])), busy: rowsToBusy(a.data, e.data), planColumns, knownUntil, tasksTruncated };
 }
 
@@ -177,7 +177,7 @@ export function isMissingFunction(err: { code?: string; message?: string } | nul
  * "unavailable": 0037 henüz yok; tek işlem yapılamadığı için HİÇBİR ŞEY yazılmaz (mükerrer hatırlatıcı riski yok).
  * "error": hiçbir şey yazılmadı, tekrar denenebilir.
  */
-export async function acceptSuggestion(db: PlanDb, _userId: string, s: Suggestion): Promise<"ok" | "already" | "conflict" | "unavailable" | "error"> {
+export async function acceptSuggestion(db: PlanDb, _userId: string, s: Suggestion): Promise<"ok" | "already" | "conflict" | "unavailable" | "error" | "unknown"> {
   const r = await db.acceptRpc(s.taskId, s.start.toISOString());
   if (!r.error) {
     if (r.data === "ok") return "ok";
@@ -186,5 +186,7 @@ export async function acceptSuggestion(db: PlanDb, _userId: string, s: Suggestio
     if (r.data === "conflict" || r.data === "past") return "conflict";
     return "error";
   }
-  return isMissingFunction(r.error) ? "unavailable" : "error";
+  if (isMissingFunction(r.error)) return "unavailable";
+  // Kodlu hata = sunucu isteği işledi ve reddetti (hiçbir şey yazılmadı). Kodsuz hata (ağ/zaman aşımı) = sonuç bilinmiyor.
+  return r.error.code ? "error" : "unknown";
 }

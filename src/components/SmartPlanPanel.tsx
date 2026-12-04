@@ -86,7 +86,7 @@ export function SmartPlanPanel({ userId, db = supabasePlanDb(), now: nowProp }: 
     if (pending || loading) return; // çift dokunuşta ikinci hatırlatıcı yazılmaz
     const my = reqSeq.current; // hesap değişirse/yeniden yüklenirse bu yanıt yeni görünüme yazılmaz
     setPending(s.taskId);
-    let r: Awaited<ReturnType<typeof acceptSuggestion>> | "unknown";
+    let r: Awaited<ReturnType<typeof acceptSuggestion>>;
     try {
       r = await acceptSuggestion(db, userId, s);
     } catch {
