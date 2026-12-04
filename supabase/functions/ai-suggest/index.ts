@@ -11,7 +11,7 @@
 
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
-import { aiGate } from "./logic.ts";
+import { adultFromAttestation, aiGate } from "./logic.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -35,9 +35,15 @@ serve(async (req) => {
   } = await userClient.auth.getUser();
   if (!user) return json({ ok: false, reason: "invalid-session", suggestion: null }, 401);
 
-  // Yetişkin doğrulaması yalnız sunucu kaydından okunur. O kayıt henüz yok (sıradaki iş:
-  // sunucu tarafı yaş kaydı); gelene kadar herkes için false → sağlayıcı çağrılmaz.
-  const adultVerified = false;
+  // Yetişkin koşulu yalnız sunucudaki yaş beyanı kaydından okunur (migration 0037; istemci beyanı yetmez).
+  // Kayıt yoksa, tablo henüz yoksa veya okuma hata verirse false → sağlayıcı çağrılmaz.
+  // Okuma kullanıcının kendi oturumuyla yapılır (RLS: yalnız kendi satırı).
+  const { data: attestation, error: attestationError } = await userClient
+    .from("user_age_attestations")
+    .select("min_age")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  const adultVerified = adultFromAttestation(attestation, attestationError);
   const gate = aiGate({ enabled: Deno.env.get("AI_ENABLED"), provider: Deno.env.get("AI_PROVIDER") }, adultVerified);
   if (!gate.open) return json({ ok: false, reason: gate.reason, suggestion: null });
 

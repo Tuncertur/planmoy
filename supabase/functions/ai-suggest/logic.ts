@@ -25,3 +25,18 @@ export function aiGate(
   if (adultVerified !== true) return { open: false, reason: "adult-required" };
   return { open: true, provider };
 }
+
+/** Yetişkin beyanı için gereken eşik. */
+export const ADULT_AGE = 18;
+
+/**
+ * Sunucudaki yaş beyanı kaydından (user_age_attestations, migration 0037) yetişkin koşulunu okur.
+ * Fail-closed: kayıt yoksa, okunamadıysa veya eşik 18'den küçükse false. Yalnız gerçek sayı kabul edilir.
+ * Bu bir beyan kaydıdır; yaş doğrulaması değildir.
+ */
+export function adultFromAttestation(row: unknown, readError: unknown = null): boolean {
+  if (readError) return false;
+  if (!row || typeof row !== "object") return false;
+  const v = (row as { min_age?: unknown }).min_age;
+  return typeof v === "number" && Number.isInteger(v) && v >= ADULT_AGE;
+}
