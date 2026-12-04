@@ -15,7 +15,11 @@ export const supabasePlanDb = (): PlanDb => ({
   loadTasks: async (userId, withPlan) => {
     const cols = withPlan ? TASK_COLS_PLAN : TASK_COLS_BASE;
     const q = supabase.from("tasks").select(cols).eq("user_id", userId).eq("completed", false);
-    const r = await (withPlan ? q.is("planned_start", null) : q).limit(PLAN_ROW_LIMIT);
+    // Sınır kesse bile en acil görevler değerlendirilir: son tarihi en yakın olanlar önce (son tarihsizler sonda).
+    const r = await (withPlan
+      ? q.is("planned_start", null).order("due_at", { ascending: true, nullsFirst: false }).order("created_at", { ascending: true })
+      : q.order("created_at", { ascending: true })
+    ).limit(PLAN_ROW_LIMIT);
     return { data: (r.data ?? null) as Record<string, unknown>[] | null, error: r.error };
   },
   countStalePlanned: async (userId, beforeIso) => {
