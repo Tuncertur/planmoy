@@ -14,6 +14,7 @@ import { NotificationsBell } from "../components/NotificationsBell";
 import { DistrictSearch } from "../components/DistrictSearch";
 import { LocationBadge } from "../components/LocationBadge";
 import { supabase } from "../lib/supabase";
+import { isMissingColumn } from "../lib/smartPlanData";
 import { askAi } from "../lib/ai";
 import { isAiOff } from "../lib/aiMessage";
 import { NotesScreen } from "./NotesScreen";
@@ -423,7 +424,7 @@ export function Dashboard({ userId, email }: { userId: string; email: string }) 
         {view === "calendar" && <PanelWrap><CalendarScreen userId={userId} /></PanelWrap>}
         {view === "sports" && <PanelWrap><SportsScreen /></PanelWrap>}
         {view === "space" && <PanelWrap><SpaceScreen userId={userId} /></PanelWrap>}
-        {view === "intelligence" && <PanelWrap><IntelligenceScreen /></PanelWrap>}
+        {view === "intelligence" && <PanelWrap><IntelligenceScreen userId={userId} /></PanelWrap>}
         {view === "events" && <PanelWrap><EventsScreen userId={userId} /></PanelWrap>}
         {view === "account" && <PanelWrap><AccountScreen email={email} /></PanelWrap>}
         {view === "categories" && <PanelWrap><CategoriesScreen /></PanelWrap>}
@@ -730,6 +731,11 @@ function TasksInline({ userId }: { userId: string }) {
     { id: string; title: string; completed: boolean; category: string; period: string; pinned: boolean }[]
   >([]);
   const [draft, setDraft] = useState("");
+  const [durationMin, setDurationMin] = useState("");
+  const [dueAt, setDueAt] = useState("");
+  const [planFields, setPlanFields] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(false); // kayıt sürerken form kilitli: gönderimden sonra girilen değer silinmez
   const [newCategory, setNewCategory] = useState<(typeof taskCategories)[number]>("Kişisel görevler");
   const [filter, setFilter] = useState<TaskPeriod>("today");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
@@ -741,6 +747,11 @@ function TasksInline({ userId }: { userId: string }) {
       .order("pinned", { ascending: false })
       .order("created_at", { ascending: false });
     setTasks(data ?? []);
+    // Süre/son tarih alanları yalnız veritabanı destekliyorsa (0037) gösterilir: girilen bilgi sessizce kaybolmaz.
+    const probe = await supabase.from("tasks").select("duration_min, due_at").limit(1);
+    // Yalnız "sütun yok" hatası alanları gizler; geçici bir ağ hatası, açık alanları kapatmaz.
+    if (!probe.error) setPlanFields(true);
+    else if (isMissingColumn(probe.error)) setPlanFields(false);
   }
   useEffect(() => {
     load();
@@ -748,9 +759,27 @@ function TasksInline({ userId }: { userId: string }) {
 
   async function add(e: React.FormEvent) {
     e.preventDefault();
-    if (!draft.trim()) return;
-    await supabase.from("tasks").insert({ title: draft.trim(), user_id: userId, category: newCategory, period: filter });
+    if (saving || !draft.trim()) return;
+    const base = { title: draft.trim(), user_id: userId, category: newCategory, period: filter };
+    // Akıllı Plan alanları (0037): girilen değer HER ZAMAN gönderilir; hiçbir koşulda sessizce düşürülmez.
+    // Veritabanı kabul etmezse kayıt başarısız olur ve taslak + alanlar formda kalır.
+    const plan: Record<string, unknown> = {};
+    if (durationMin) plan.duration_min = Number(durationMin);
+    if (dueAt) plan.due_at = new Date(dueAt).toISOString();
+    setSaving(true);
+    setSaveError(false);
+    let error: unknown = null;
+    try {
+      error = (await supabase.from("tasks").insert({ ...base, ...plan })).error;
+    } catch (e) {
+      error = e ?? true; // reddedilen istek de kayıt hatasıdır
+    } finally {
+      setSaving(false);
+    }
+    if (error) return setSaveError(true); // kaydedilemedi: kullanıcıya söylenir, taslak ve alanlar formda kalır
     setDraft("");
+    setDurationMin("");
+    setDueAt("");
     load();
   }
   async function toggle(id: string, completed: boolean) {
@@ -769,18 +798,36 @@ function TasksInline({ userId }: { userId: string }) {
       <PanelHeading eyebrow={tt({ tr: "Yapılacaklar", en: "Tasks" })} title={tt({ tr: "Bugünün küçük adımları", en: "Today's small steps" })} />
 
       <div className="task-filter">
-        <button className={filter === "today" ? "selected" : ""} onClick={() => setFilter("today")}>{tt({ tr: "Bugün", en: "Today" })}</button>
-        <button className={filter === "week" ? "selected" : ""} onClick={() => setFilter("week")}>{tt({ tr: "Hafta", en: "Week" })}</button>
-        <button className={filter === "month" ? "selected" : ""} onClick={() => setFilter("month")}>{tt({ tr: "Ay", en: "Month" })}</button>
+        <button className={filter === "today" ? "selected" : ""} onClick={() => setFilter("today")} disabled={saving}>{tt({ tr: "Bugün", en: "Today" })}</button>
+        <button className={filter === "week" ? "selected" : ""} onClick={() => setFilter("week")} disabled={saving}>{tt({ tr: "Hafta", en: "Week" })}</button>
+        <button className={filter === "month" ? "selected" : ""} onClick={() => setFilter("month")} disabled={saving}>{tt({ tr: "Ay", en: "Month" })}</button>
       </div>
 
       <form onSubmit={add} className="inline-add">
-        <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={tt({ tr: "Yeni görev ekle", en: "Add a new task" })} />
-        <select value={newCategory} onChange={(e) => setNewCategory(e.target.value as (typeof taskCategories)[number])}>
+        <input value={draft} disabled={saving} onChange={(e) => setDraft(e.target.value)} placeholder={tt({ tr: "Yeni görev ekle", en: "Add a new task" })} />
+        <select value={newCategory} disabled={saving} onChange={(e) => setNewCategory(e.target.value as (typeof taskCategories)[number])}>
           {taskCategories.map((c) => <option key={c}>{c}</option>)}
         </select>
-        <button aria-label="Görev ekle"><Plus size={17} /></button>
+        <button aria-label="Görev ekle" disabled={saving}><Plus size={17} /></button>
       </form>
+      {saveError && (
+        <p role="alert" style={{ fontSize: 13, marginTop: 6 }}>
+          {tt({ tr: "Görev kaydedilemedi; yazdıkların formda duruyor. Tekrar dene.", en: "The task couldn't be saved; what you typed is still in the form. Please try again." })}
+        </p>
+      )}
+      {planFields && <div className="task-controls">
+        <label>
+          {tt({ tr: "Süre", en: "Duration" })}
+          <select value={durationMin} disabled={saving} onChange={(e) => setDurationMin(e.target.value)}>
+            <option value="">{tt({ tr: "Belirtilmedi", en: "Not set" })}</option>
+            {[15, 30, 45, 60, 90, 120].map((m) => <option key={m} value={m}>{m} {tt({ tr: "dk", en: "min" })}</option>)}
+          </select>
+        </label>
+        <label>
+          {tt({ tr: "Son tarih", en: "Deadline" })}
+          <input type="datetime-local" value={dueAt} disabled={saving} onChange={(e) => setDueAt(e.target.value)} />
+        </label>
+      </div>}
 
       <div className="task-controls">
         <label>

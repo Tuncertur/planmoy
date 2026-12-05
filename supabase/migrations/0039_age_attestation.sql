@@ -2,7 +2,7 @@
 -- Bugüne kadar yaş beyanı yalnız cihazda (localStorage) tutuluyordu; sunucu, kullanıcının hangi yaş eşiğini
 -- beyan ettiğini bilmiyordu. Bu tablo YALNIZ beyan edilen eşiği (16 veya 18), zamanını ve onay metni sürümünü tutar.
 -- Doğum tarihi, yaş, kimlik belgesi TUTULMAZ (veri minimizasyonu). Bu bir BEYAN kaydıdır; yaş doğrulaması değildir.
--- Yapay zekâ kapısı (ai-suggest) yetişkin koşulunu bu kayıttan okur: min_age >= 18 değilse sağlayıcı çağrılmaz.
+-- ai-suggest bu kaydı yalnız 18 altı / beyanlı yetişkin ayrımı için okur; beyan doğrulama sayılmaz ve dış yapay zekâyı açmaz.
 -- Kullanıcı yalnız kendi satırını görür/yazar; hesap silinince satır cascade ile silinir.
 -- Geri alma: drop table user_age_attestations;
 
