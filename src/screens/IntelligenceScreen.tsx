@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { ArrowUpRight, CalendarDays, CheckCircle2, ListChecks, Sparkles, WandSparkles } from "lucide-react";
-import { askAi } from "../lib/ai";
 import { tt } from "../lib/i18n";
-import { aiErrorMessage } from "../lib/aiMessage";
+import { SmartPlanPanel } from "../components/SmartPlanPanel";
 
 // FireVibe'ın gerçek src/routes/intelligence.tsx dosyasından taşınmıştır.
 const cards = [
@@ -11,20 +10,8 @@ const cards = [
   { icon: WandSparkles, label: { tr: "Stil", en: "Style" }, text: { tr: "Bugün için sade ve dengeli bir kombin seç.", en: "Pick a simple, balanced outfit for today." } },
 ];
 
-export function IntelligenceScreen() {
+export function IntelligenceScreen({ userId }: { userId: string }) {
   const [accepted, setAccepted] = useState<string[]>([]);
-  const [suggestion, setSuggestion] = useState("");
-  const [loading, setLoading] = useState(false);
-
-  async function refresh() {
-    setLoading(true);
-    const result = await askAi(
-      "Sen Planmoy'un kişisel akış asistanısın. Türkçe yaz, tek cümle, uygulanabilir bir öneri ver.",
-      "Takvim, görevler ve kişisel bakım dengesi."
-    );
-    setLoading(false);
-    setSuggestion(result.ok ? result.suggestion : aiErrorMessage(result.reason));
-  }
 
   return (
     <div>
@@ -34,19 +21,7 @@ export function IntelligenceScreen() {
         <p>{tt({ tr: "Planmoy, karar vermen gereken anları sade bir öneriyle bir araya getirir.", en: "Planmoy brings your decision points together with a simple suggestion." })}</p>
       </div>
 
-      <button className="primary-button" onClick={refresh} disabled={loading} style={{ marginTop: 8 }}>
-        <Sparkles size={16} /> {loading ? tt({ tr: "Akış okunuyor…", en: "Reading your flow…" }) : tt({ tr: "Yeni öneri", en: "New suggestion" })}
-      </button>
-
-      {suggestion && (
-        <div className="ai-result" style={{ marginTop: 14 }}>
-          <Sparkles size={18} />
-          <div>
-            <p className="eyebrow">{tt({ tr: "Planmoy önerisi", en: "Planmoy suggestion" })}</p>
-            <strong>{suggestion}</strong>
-          </div>
-        </div>
-      )}
+      <SmartPlanPanel userId={userId} />
 
       <section className="grid grid-cols-1 sm:grid-cols-3 gap-3" style={{ marginTop: 16 }}>
         {cards.map((card) => {
@@ -72,8 +47,8 @@ export function IntelligenceScreen() {
         <Sparkles size={16} className="text-[var(--color-cyan-300)]" style={{ flexShrink: 0, marginTop: 2 }} />
         <span style={{ fontSize: 11, color: "var(--color-mist-500)" }}>
           {tt({
-            tr: "Öneriler mevcut takvimindeki ve çalışma alanındaki bilgilerden yola çıkar. Yapay zeka henüz otomatik işlem başlatmaz; onay her zaman sende.",
-            en: "Suggestions are based on your existing calendar and workspace. The AI never takes action on its own — you always approve.",
+            tr: "Akıllı Plan takvimindeki boş saatleri, görev sürelerini ve son tarihleri cihazında hesaplar; hiçbir veri dış bir yapay zekâ hizmetine gönderilmez. Takvimin yalnız sen kabul edersen değişir.",
+            en: "Smart Plan works out free time, task durations and deadlines on your device; nothing is sent to an outside AI service. Your calendar only changes when you accept.",
           })}
         </span>
       </div>

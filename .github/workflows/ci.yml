@@ -39,4 +39,4 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql postgresql-contrib >/dev/null
       - name: Migration testleri (geçici yerel PG; 0027–0033)
         run: |
-          for t in 0027 0028 0029 0030 0031 0032 0033; do echo "##### $t"; bash supabase/tests/pg/$t.test.sh || exit 1; done
+          for t in 0027 0028 0029 0030 0031 0032 0033 0037 0038; do echo "##### $t"; bash supabase/tests/pg/$t.test.sh || exit 1; done
