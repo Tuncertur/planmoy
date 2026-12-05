@@ -143,3 +143,34 @@ test("readCapped: sınır içi metni döner, sınır aşımında null", async ()
   const b = new Request("http://yerel/", { method: "POST", body: "y".repeat(200) });
   assert.equal(await readCapped(b, 100), null);
 });
+
+// --- Yaş beyanı kaydı (migration 0039): kayıt okunur ama dış AI'yı AÇMAZ ---
+const tamAcik = { AI_ENABLED: "true", AI_PROVIDER: "openai" };
+const beyanDurumlari: Array<[string, SuggestDeps["getAttestation"], string]> = [
+  ["kayıt yok", async () => ({ data: null, error: null }), "age-unknown"],
+  ["16 beyanı", async () => ({ data: { min_age: 16 }, error: null }), "under18"],
+  ["18 beyanı (doğrulama değil)", async () => ({ data: { min_age: 18 }, error: null }), "adult-not-verified"],
+  ["okuma hatası (tablo yok)", async () => ({ data: { min_age: 18 }, error: { code: "42P01" } }), "age-unknown"],
+  ["okuma istisnası", async () => { throw new Error("ağ"); }, "age-unknown"],
+  ["bozuk kayıt", async () => ({ data: { min_age: "18" }, error: null }), "age-unknown"],
+];
+for (const [ad, getAttestation, beklenen] of beyanDurumlari) {
+  test(`yaş beyanı: ${ad} → kural önerisi (${beklenen}), dış istek yok`, async () => {
+    const r = await fetchsiz(() => handleSuggest(post({ lang: "tr" }), deps({ getAttestation }, tamAcik)));
+    assert.equal(r.status, 200);
+    const b = await r.json();
+    assert.equal(b.source, "rules");
+    assert.equal(b.reason, beklenen);
+    assert.equal(b.ok, true);
+  });
+}
+
+test("yaş beyanı yalnız oturum sahibinin kimliği ve oturumuyla okunur; oturumsuz istekte hiç okunmaz", async () => {
+  const seen: Array<[string, string]> = [];
+  const getAttestation: SuggestDeps["getAttestation"] = async (a, u) => { seen.push([a, u]); return { data: null, error: null }; };
+  await handleSuggest(post({}), deps({ getAttestation }));
+  assert.deepEqual(seen, [["Bearer sentetik", user.id]]);
+  await handleSuggest(post({}, ""), deps({ getAttestation }));
+  await handleSuggest(post({}), deps({ getAttestation, getUser: async () => null }));
+  assert.equal(seen.length, 1);
+});
