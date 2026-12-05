@@ -35,7 +35,7 @@ serve(async (req) => {
   } = await userClient.auth.getUser();
 
   // Akış (oturum → sunucudaki yaş beyanı kaydı → kapı) logic.ts içindedir ve testlidir.
-  // Yaş kaydı kullanıcının kendi oturumuyla okunur (RLS: yalnız kendi satırı; migration 0037).
+  // Yaş kaydı kullanıcının kendi oturumuyla okunur (RLS: yalnız kendi satırı; migration 0039).
   // Kayıt yoksa, tablo henüz yoksa veya okuma hata verirse sağlayıcı çağrılmaz.
   const r = await handleSuggest({
     env: { enabled: Deno.env.get("AI_ENABLED"), provider: Deno.env.get("AI_PROVIDER") },

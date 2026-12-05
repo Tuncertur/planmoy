@@ -1,4 +1,4 @@
--- 0037 (HAZIRLANDI, UYGULANMADI): yaş beyanının sunucu kaydı (Y-G6).
+-- 0039 (HAZIRLANDI, UYGULANMADI): yaş beyanının sunucu kaydı (Y-G6).
 -- Bugüne kadar yaş beyanı yalnız cihazda (localStorage) tutuluyordu; sunucu, kullanıcının hangi yaş eşiğini
 -- beyan ettiğini bilmiyordu. Bu tablo YALNIZ beyan edilen eşiği (16 veya 18), zamanını ve onay metni sürümünü tutar.
 -- Doğum tarihi, yaş, kimlik belgesi TUTULMAZ (veri minimizasyonu). Bu bir BEYAN kaydıdır; yaş doğrulaması değildir.

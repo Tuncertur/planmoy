@@ -30,7 +30,7 @@ export function aiGate(
 export const ADULT_AGE = 18;
 
 /**
- * Sunucudaki yaş beyanı kaydından (user_age_attestations, migration 0037) yetişkin koşulunu okur.
+ * Sunucudaki yaş beyanı kaydından (user_age_attestations, migration 0039) yetişkin koşulunu okur.
  * Fail-closed: kayıt yoksa, okunamadıysa veya eşik 18'den küçükse false. Yalnız gerçek sayı kabul edilir.
  * Bu bir beyan kaydıdır; yaş doğrulaması değildir.
  */
