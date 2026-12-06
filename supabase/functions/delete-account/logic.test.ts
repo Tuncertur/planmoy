@@ -116,15 +116,16 @@ test("dosya silme (fotoğraflar) BAŞARISIZ: hesap silinmez, tekrar denenebilir"
 });
 
 test("Y-G1: ortam ↔ anahtar çelişkisi: ödeme kaydı olan hesap SİLİNMEZ ve iptal denenmez (unverifiable); kaydı olmayan silinir", async () => {
-  const { resolvePaddleEnvironment } = await import("../_shared/paddle-core.ts");
+  const { paddleConfigFromEnv } = await import("../_shared/paddle-core.ts");
+  const cfg = (e: string, k: string) => paddleConfigFromEnv((n) => ({ PADDLE_ENVIRONMENT: e, PADDLE_API_KEY: k } as Record<string, string>)[n]);
   for (const [env, key] of [["sandbox", "pdl_live_apikey_x"], ["production", "pdl_sdbx_apikey_x"], ["production", "   "]] as const) {
-    const environment = resolvePaddleEnvironment(env, key);
-    const b = build({ env: environment, status: { sub_A: "active" } });
+    const { environment, hasApiKey } = cfg(env, key);
+    const b = build({ env: environment, key: hasApiKey, status: { sub_A: "active" } });
     const r = await handleDelete(b.deps, "u");
     assert.equal(r.body.reason, "unverifiable", `${env}/${key}`);
     assert.deepEqual(b.calls, []); // ne iptal ne dosya/kullanıcı silme
     assert.deepEqual(b.logs.map((l) => l.outcome), ["unverifiable"]);
-    const free = build({ env: environment, row: null });
+    const free = build({ env: environment, key: hasApiKey, row: null });
     assert.deepEqual((await handleDelete(free.deps, "u")).body, { ok: true, subscriptionCanceled: false });
   }
 });

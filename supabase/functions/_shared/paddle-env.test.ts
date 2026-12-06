@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { apiKeyEnvironment, resolvePaddleEnvironment } from "./paddle-core.ts";
+import { apiKeyEnvironment, paddleConfigFromEnv, resolvePaddleEnvironment } from "./paddle-core.ts";
 
 test("anahtar önekinden ortam okunur", () => {
   assert.equal(apiKeyEnvironment("pdl_live_apikey_01abc"), "production");
@@ -32,13 +32,20 @@ test("yalnız boşluktan oluşan anahtar geçerli sayılmaz (denetçi bulgusu df
   assert.equal(resolvePaddleEnvironment("sandbox", "\t\n"), null);
 });
 
-test("dört sunucu işlevi ortamı yalnız resolvePaddleEnvironment ile çözer", async () => {
+test("dört sunucu işlevi yapılandırmayı yalnız paddleConfigFromEnv ile okur", async () => {
   const { readFileSync } = await import("node:fs");
   for (const f of ["create-checkout", "manage-subscription", "reconcile-subscriptions", "delete-account"]) {
     const s = readFileSync(new URL(`../${f}/index.ts`, import.meta.url), "utf8");
-    assert.match(s, /resolvePaddleEnvironment\(Deno\.env\.get\("PADDLE_ENVIRONMENT"\), apiKey\)/, f);
+    assert.match(s, /const \{ environment, apiKey \} = paddleConfigFromEnv\(\(n\) => Deno\.env\.get\(n\)\);/, f);
+    assert.doesNotMatch(s, /Deno\.env\.get\("PADDLE_(API_KEY|ENVIRONMENT)"\)/, f);
     assert.doesNotMatch(s, /envRaw === "sandbox"|v === "sandbox"/, f);
-    // anahtar kırpılarak okunur: yalnız boşluk → boş → hasApiKey/!apiKey kapısı kapanır
-    assert.match(s, /const apiKey = \(Deno\.env\.get\("PADDLE_API_KEY"\) \?\? ""\)\.trim\(\);/, f);
   }
+});
+
+const envOf = (m: Record<string, string>) => (n: string) => m[n];
+test("giriş yapılandırması: boşluk anahtar → anahtar yok + ortam null; çelişki → null; uyum → ortam", () => {
+  assert.deepEqual(paddleConfigFromEnv(envOf({ PADDLE_ENVIRONMENT: "production", PADDLE_API_KEY: "  \n" })), { environment: null, apiKey: "", hasApiKey: false });
+  assert.deepEqual(paddleConfigFromEnv(envOf({ PADDLE_ENVIRONMENT: "sandbox" })), { environment: null, apiKey: "", hasApiKey: false });
+  assert.equal(paddleConfigFromEnv(envOf({ PADDLE_ENVIRONMENT: "sandbox", PADDLE_API_KEY: "pdl_live_apikey_x" })).environment, null);
+  assert.deepEqual(paddleConfigFromEnv(envOf({ PADDLE_ENVIRONMENT: "production", PADDLE_API_KEY: " pdl_live_apikey_x " })), { environment: "production", apiKey: "pdl_live_apikey_x", hasApiKey: true });
 });

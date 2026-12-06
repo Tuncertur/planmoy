@@ -17,7 +17,7 @@
 
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
-import { isRetiredPrice, parseUserAllowlist, resolvePaddleEnvironment, userAllowedFor } from "../_shared/paddle-core.ts";
+import { isRetiredPrice, parseUserAllowlist, paddleConfigFromEnv, userAllowedFor } from "../_shared/paddle-core.ts";
 import { handleCheckout, PRICE_ENV, type CheckoutDeps, type ExistingSub, type Lock, type LockStore, type PaddleApi } from "./logic.ts";
 
 const corsHeaders = {
@@ -123,9 +123,7 @@ serve(async (req) => {
 
   const body = await req.json().catch(() => ({}));
 
-  const apiKey = (Deno.env.get("PADDLE_API_KEY") ?? "").trim(); // yalnız boşluk = anahtar yok (fail-closed)
-  // belirsiz ya da anahtar önekiyle çelişen ortam = null: canlıya varsayılan YOK (Y-G1)
-  const environment = resolvePaddleEnvironment(Deno.env.get("PADDLE_ENVIRONMENT"), apiKey);
+  const { environment, apiKey } = paddleConfigFromEnv((n) => Deno.env.get(n)); // Y-G1: boş/çelişkili = null (fail-closed)
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const base = environment === "production" ? "https://api.paddle.com" : "https://sandbox-api.paddle.com";
 

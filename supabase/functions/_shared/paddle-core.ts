@@ -150,3 +150,10 @@ export function resolvePaddleEnvironment(envRaw: string | undefined | null, apiK
   if (fromKey === "legacy") return env;
   return fromKey === env ? env : null;
 }
+
+/** Dört ödeme işlevinin giriş noktası yapılandırması (tek yer). `get` = Deno.env.get. Yalnız boşluk anahtar = yok. */
+export function paddleConfigFromEnv(get: (name: string) => string | undefined): { environment: PaddleEnv | null; apiKey: string; hasApiKey: boolean } {
+  const apiKey = (get("PADDLE_API_KEY") ?? "").trim();
+  const environment = apiKey ? resolvePaddleEnvironment(get("PADDLE_ENVIRONMENT"), apiKey) : null;
+  return { environment, apiKey, hasApiKey: apiKey.length > 0 };
+}
