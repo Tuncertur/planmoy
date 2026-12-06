@@ -27,15 +27,18 @@ function walk(d: string): string[] {
 }
 const fnFiles = walk("supabase/functions").filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"));
 
+// Kaynak denetimi. İşleyicilerin çalıştırılıp dış isteğin sayıldığı testler: supabase/functions/ai-suggest/handler.test.ts
+// ve supabase/functions/plan-explain/plan-explain.test.ts (fetch gözcüsü; `npm run test:functions`).
 test("ai-suggest: hiçbir dosyada ağ istemcisi yok; içe aktarmalar yalnız kendi klasörü ve çalışma zamanı kitaplıkları", () => {
   const files = fnFiles.filter((f) => f.includes(join("functions", "ai-suggest")));
   assert.ok(files.length >= 4, "ai-suggest dosyaları okunamadı");
   for (const f of files) {
     const src = readFileSync(f, "utf8");
+    assert.doesNotMatch(src, /\bimport\s*\(\s*[^"'`\s]/, `${f}: hesaplanan (dinamik) içe aktarma`);
     assert.doesNotMatch(src, NET, f);
     assert.doesNotMatch(src, AI_HOSTS, f);
-    for (const m of src.matchAll(/\bfrom\s+["']([^"']+)["']|\bimport\s*\(\s*["']([^"']+)["']/g)) {
-      const spec = m[1] ?? m[2];
+    for (const m of src.matchAll(/\bfrom\s+["'`]([^"'`]+)["'`]|\bimport\s*\(\s*["'`]([^"'`]+)["'`]|\bimport\s+["'`]([^"'`]+)["'`]/g)) {
+      const spec = m[1] ?? m[2] ?? m[3]; // from "x", import("x") ve yan etki içe aktarması import "x"
       const ok = /^\.\/[\w.-]+\.ts$/.test(spec) || /^https:\/\/deno\.land\/std@[\d.]+\/http\/server\.ts$/.test(spec) || /^https:\/\/esm\.sh\/@supabase\/supabase-js@[\d.]+$/.test(spec);
       assert.ok(ok, `${f}: beklenmeyen içe aktarma ${spec}`);
     }
