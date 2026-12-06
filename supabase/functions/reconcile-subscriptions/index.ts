@@ -29,7 +29,7 @@ serve(async (req) => {
   const mode = body.mode ?? "report";
   if (!MODES.includes(mode)) return json({ ok: false, reason: "invalid-mode" }, 400);
 
-  const apiKey = Deno.env.get("PADDLE_API_KEY") ?? "";
+  const apiKey = (Deno.env.get("PADDLE_API_KEY") ?? "").trim(); // yalnız boşluk = anahtar yok (fail-closed)
   const environment = resolvePaddleEnvironment(Deno.env.get("PADDLE_ENVIRONMENT"), apiKey); // Y-G1: anahtar önekiyle çelişirse null
   if (!environment || !apiKey) return json({ ok: false, reason: "not-configured" }, 503); // fail-closed
   const base = environment === "production" ? "https://api.paddle.com" : "https://sandbox-api.paddle.com";

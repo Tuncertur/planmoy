@@ -27,11 +27,18 @@ test("ortam değeri yoksa/bozuksa null; eski anahtarda PADDLE_ENVIRONMENT geçer
   assert.equal(resolvePaddleEnvironment("sandbox", ""), "sandbox"); // anahtar yok: işlevler hasApiKey ile ayrıca kapanır
 });
 
+test("yalnız boşluktan oluşan anahtar geçerli sayılmaz (denetçi bulgusu dfee5b3)", () => {
+  assert.equal(resolvePaddleEnvironment("production", "   "), null);
+  assert.equal(resolvePaddleEnvironment("sandbox", "\t\n"), null);
+});
+
 test("dört sunucu işlevi ortamı yalnız resolvePaddleEnvironment ile çözer", async () => {
   const { readFileSync } = await import("node:fs");
   for (const f of ["create-checkout", "manage-subscription", "reconcile-subscriptions", "delete-account"]) {
     const s = readFileSync(new URL(`../${f}/index.ts`, import.meta.url), "utf8");
     assert.match(s, /resolvePaddleEnvironment\(Deno\.env\.get\("PADDLE_ENVIRONMENT"\), apiKey\)/, f);
     assert.doesNotMatch(s, /envRaw === "sandbox"|v === "sandbox"/, f);
+    // anahtar kırpılarak okunur: yalnız boşluk → boş → hasApiKey/!apiKey kapısı kapanır
+    assert.match(s, /const apiKey = \(Deno\.env\.get\("PADDLE_API_KEY"\) \?\? ""\)\.trim\(\);/, f);
   }
 });

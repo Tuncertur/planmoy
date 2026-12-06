@@ -26,7 +26,7 @@ serve(async (req) => {
   if (user.is_anonymous) return json({ ok: false, reason: "anonymous-user" });
 
   const body = await req.json().catch(() => ({}));
-  const apiKey = Deno.env.get("PADDLE_API_KEY") ?? "";
+  const apiKey = (Deno.env.get("PADDLE_API_KEY") ?? "").trim(); // yalnız boşluk = anahtar yok (fail-closed)
   const environment = resolvePaddleEnvironment(Deno.env.get("PADDLE_ENVIRONMENT"), apiKey); // Y-G1: anahtar önekiyle çelişirse null
   const base = environment === "production" ? "https://api.paddle.com" : "https://sandbox-api.paddle.com";
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);

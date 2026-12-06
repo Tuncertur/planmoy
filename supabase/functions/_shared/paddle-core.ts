@@ -146,7 +146,7 @@ export function resolvePaddleEnvironment(envRaw: string | undefined | null, apiK
   const env = envRaw === "sandbox" || envRaw === "production" ? envRaw : null;
   if (!env) return null;
   const fromKey = apiKeyEnvironment(apiKey);
-  if (fromKey === null) return (apiKey ?? "").trim() ? null : env; // anahtar yoksa hasApiKey zaten kapatır
+  if (fromKey === null) return (apiKey ?? "") === "" ? env : null; // hiç anahtar yoksa hasApiKey kapatır; yalnız boşluk/tanınmayan önek = null
   if (fromKey === "legacy") return env;
   return fromKey === env ? env : null;
 }

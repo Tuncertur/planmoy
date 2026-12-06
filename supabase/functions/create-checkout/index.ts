@@ -123,7 +123,7 @@ serve(async (req) => {
 
   const body = await req.json().catch(() => ({}));
 
-  const apiKey = Deno.env.get("PADDLE_API_KEY") ?? "";
+  const apiKey = (Deno.env.get("PADDLE_API_KEY") ?? "").trim(); // yalnız boşluk = anahtar yok (fail-closed)
   // belirsiz ya da anahtar önekiyle çelişen ortam = null: canlıya varsayılan YOK (Y-G1)
   const environment = resolvePaddleEnvironment(Deno.env.get("PADDLE_ENVIRONMENT"), apiKey);
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
