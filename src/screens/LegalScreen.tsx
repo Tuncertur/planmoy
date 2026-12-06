@@ -17,7 +17,7 @@ export function LegalScreen({ onBack }: { onBack: () => void }) {
       </header>
       <div className="legal-wrap">
         <h1>{tt({ tr: "Gizlilik Politikası ve KVKK Aydınlatma Metni", en: "Privacy Policy" })}</h1>
-        <p className="legal-updated">{tt({ tr: "Son güncelleme: 8 Kasım 2026", en: "Last updated: November 8, 2026" })}</p>
+        <p className="legal-updated">{tt({ tr: "Son güncelleme: 6 Aralık 2026", en: "Last updated: December 6, 2026" })}</p>
 
         <section className="legal-section">
           <ShieldCheck size={20} />
@@ -111,13 +111,18 @@ export function LegalScreen({ onBack }: { onBack: () => void }) {
             </p>
             <ul style={{ margin: "8px 0 0", paddingLeft: 18, color: "#55738f", fontSize: 12, lineHeight: 1.8 }}>
               <li><strong>Supabase</strong> ({tt({ tr: "veritabanı ve kimlik doğrulama altyapısı, yurt dışı sunucu", en: "database & auth infrastructure, hosted abroad" })})</li>
-              <li><strong>Google (Gemini API)</strong> ({tt({ tr: "yalnızca sen bir AI önerisi istediğinde, o anki metin gönderilir", en: "only when you request an AI suggestion, that text is sent" })})</li>
               <li><strong>Google Maps Places API</strong> ({tt({ tr: "yalnızca Keşfet'te konumunu paylaştığında", en: "only when you share your location in Discover" })})</li>
               <li><strong>Paddle</strong> ({tt({ tr: "web'de ödeme, fatura ve vergi (satıcı kuruluş)", en: "web payments, invoicing and taxes (Merchant of Record)" })})</li>
               <li><strong>Google, Apple</strong> ({tt({ tr: "yalnızca onlarla giriş yapmayı seçtiğinde", en: "only when you choose to sign in with them" })})</li>
               <li><strong>Netlify</strong> ({tt({ tr: "web sitesi barındırma", en: "website hosting" })})</li>
               <li><strong>Google Maps</strong> ({tt({ tr: "işletme sayfasında harita gösterildiğinde", en: "when a map is shown on a business page" })})</li>
             </ul>
+            <p style={{ marginTop: 8 }}>
+              {tt({
+                tr: "Yapay zekâ: şu anda hiçbir dış yapay zekâ sağlayıcısına veri gönderilmez. Daha önce yapay zekâ kullanan öneri ve planlama özellikleri artık yapay zekâ sağlayıcısı olmadan, yerleşik kurallarla çalışır. İleride bir yapay zekâ sağlayıcısı kullanılırsa bu metin önceden güncellenir.",
+                en: "AI: at present, no data is sent to any external AI provider. The suggestion and planning features that used AI before now work with built-in rules, without an AI provider. If an AI provider is used later, this text will be updated before that starts.",
+              })}
+            </p>
             <p style={{ marginTop: 8 }}>
               {tt({
                 tr: "Bu aktarımların bir kısmı yurt dışına yapılmaktadır. Veriler hiçbir şekilde reklam amacıyla satılmaz veya üçüncü taraf pazarlama şirketleriyle paylaşılmaz.",
