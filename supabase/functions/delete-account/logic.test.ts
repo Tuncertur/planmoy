@@ -114,3 +114,17 @@ test("dosya silme (fotoğraflar) BAŞARISIZ: hesap silinmez, tekrar denenebilir"
   assert.ok(!b.calls.includes("deleteUser"));
   assert.equal(b.logs[0].outcome, "delete-failed");
 });
+
+test("Y-G1: ortam ↔ anahtar çelişkisi: ödeme kaydı olan hesap SİLİNMEZ ve iptal denenmez (unverifiable); kaydı olmayan silinir", async () => {
+  const { resolvePaddleEnvironment } = await import("../_shared/paddle-core.ts");
+  for (const [env, key] of [["sandbox", "pdl_live_apikey_x"], ["production", "pdl_sdbx_apikey_x"], ["production", "   "]] as const) {
+    const environment = resolvePaddleEnvironment(env, key);
+    const b = build({ env: environment, status: { sub_A: "active" } });
+    const r = await handleDelete(b.deps, "u");
+    assert.equal(r.body.reason, "unverifiable", `${env}/${key}`);
+    assert.deepEqual(b.calls, []); // ne iptal ne dosya/kullanıcı silme
+    assert.deepEqual(b.logs.map((l) => l.outcome), ["unverifiable"]);
+    const free = build({ env: environment, row: null });
+    assert.deepEqual((await handleDelete(free.deps, "u")).body, { ok: true, subscriptionCanceled: false });
+  }
+});
