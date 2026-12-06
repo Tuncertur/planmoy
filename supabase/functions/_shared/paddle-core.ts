@@ -126,3 +126,27 @@ export function userAllowedFor(environment: "sandbox" | "production" | null, all
   if (environment === "sandbox") return allow.has(userId.toLowerCase());
   return false;
 }
+
+// ---------------------------------------------------------------------------
+// Y-G1: ortam ↔ API anahtarı tutarlılığı (sunucu). Yeni Paddle anahtarları ortamı öneklerinde taşır:
+// `pdl_live_apikey_…` = canlı, `pdl_sdbx_apikey_…` = sandbox (developer.paddle.com/changelog/2025/api-key-improvements).
+// PADDLE_ENVIRONMENT ile anahtar öneki çelişirse ortam BELİRSİZ sayılır (null) → işlevler "not-configured" ile kapanır.
+// Eski biçimli (öneksiz) anahtarlar Paddle'da hâlâ geçerli; onlarda ortam anahtardan okunamaz, yalnız PADDLE_ENVIRONMENT geçerlidir.
+// ---------------------------------------------------------------------------
+export type PaddleEnv = "sandbox" | "production";
+export function apiKeyEnvironment(apiKey: string | undefined | null): PaddleEnv | "legacy" | null {
+  const k = (apiKey ?? "").trim();
+  if (!k) return null;
+  if (k.startsWith("pdl_live_")) return "production";
+  if (k.startsWith("pdl_sdbx_")) return "sandbox";
+  if (k.startsWith("pdl_")) return null; // tanınmayan yeni önek: tahmin yok
+  return "legacy";
+}
+export function resolvePaddleEnvironment(envRaw: string | undefined | null, apiKey: string | undefined | null): PaddleEnv | null {
+  const env = envRaw === "sandbox" || envRaw === "production" ? envRaw : null;
+  if (!env) return null;
+  const fromKey = apiKeyEnvironment(apiKey);
+  if (fromKey === null) return (apiKey ?? "").trim() ? null : env; // anahtar yoksa hasApiKey zaten kapatır
+  if (fromKey === "legacy") return env;
+  return fromKey === env ? env : null;
+}

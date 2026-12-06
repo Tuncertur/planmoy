@@ -17,7 +17,7 @@
 
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
-import { isRetiredPrice, parseUserAllowlist, userAllowedFor } from "../_shared/paddle-core.ts";
+import { isRetiredPrice, parseUserAllowlist, resolvePaddleEnvironment, userAllowedFor } from "../_shared/paddle-core.ts";
 import { handleCheckout, PRICE_ENV, type CheckoutDeps, type ExistingSub, type Lock, type LockStore, type PaddleApi } from "./logic.ts";
 
 const corsHeaders = {
@@ -29,11 +29,6 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
 const UNIQUE_VIOLATION = "23505";
-
-function paddleEnvironment(): "sandbox" | "production" | null {
-  const v = Deno.env.get("PADDLE_ENVIRONMENT");
-  return v === "sandbox" || v === "production" ? v : null; // belirsizse null: canlıya varsayılan YOK
-}
 
 function makePaddle(base: string, apiKey: string): PaddleApi {
   const call = async (method: string, path: string, body?: unknown) => {
@@ -128,8 +123,9 @@ serve(async (req) => {
 
   const body = await req.json().catch(() => ({}));
 
-  const environment = paddleEnvironment();
   const apiKey = Deno.env.get("PADDLE_API_KEY") ?? "";
+  // belirsiz ya da anahtar önekiyle çelişen ortam = null: canlıya varsayılan YOK (Y-G1)
+  const environment = resolvePaddleEnvironment(Deno.env.get("PADDLE_ENVIRONMENT"), apiKey);
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const base = environment === "production" ? "https://api.paddle.com" : "https://sandbox-api.paddle.com";
 

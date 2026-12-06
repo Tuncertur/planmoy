@@ -5,6 +5,7 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { handleDelete, LIVE_STATUSES, type DeleteDeps } from "./logic.ts";
+import { resolvePaddleEnvironment } from "../_shared/paddle-core.ts";
 
 const deleteConfirmations = ["SİL", "DELETE"];
 const jsonRes = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -21,9 +22,8 @@ serve(async (req) => {
   const { data: { user }, error: userError } = await userClient.auth.getUser();
   if (userError || !user) return jsonRes({ ok: false, reason: "invalid-session" }, 401);
 
-  const envRaw = Deno.env.get("PADDLE_ENVIRONMENT");
-  const environment = envRaw === "sandbox" || envRaw === "production" ? envRaw : null;
   const apiKey = Deno.env.get("PADDLE_API_KEY") ?? "";
+  const environment = resolvePaddleEnvironment(Deno.env.get("PADDLE_ENVIRONMENT"), apiKey); // Y-G1: anahtar önekiyle çelişirse null
   const base = environment === "production" ? "https://api.paddle.com" : "https://sandbox-api.paddle.com";
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const call = (method: string, path: string, b?: unknown) =>
