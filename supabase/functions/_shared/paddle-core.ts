@@ -157,3 +157,8 @@ export function paddleConfigFromEnv(get: (name: string) => string | undefined): 
   const environment = apiKey ? resolvePaddleEnvironment(get("PADDLE_ENVIRONMENT"), apiKey) : null;
   return { environment, apiKey, hasApiKey: apiKey.length > 0 };
 }
+
+/** Paddle'a gitmeden önceki kapı: ortam veya anahtar yoksa 503 not-configured (reconcile-subscriptions). null = devam. */
+export function paddleConfigGate(cfg: { environment: PaddleEnv | null; hasApiKey: boolean }): { status: 503; body: { ok: false; reason: "not-configured" } } | null {
+  return cfg.environment && cfg.hasApiKey ? null : { status: 503, body: { ok: false, reason: "not-configured" } };
+}
