@@ -92,3 +92,19 @@ test("sandbox izolasyonu: izinli olmayan kullanıcı abonelik yönetemez (not-al
     assert.deepEqual(b.calls, []);
   }
 });
+
+test("Y-G1: ortam ↔ anahtar çelişkisi uçtan uca not-configured döner ve Paddle'a hiçbir yazma çağrısı gitmez", async () => {
+  const { resolvePaddleEnvironment } = await import("../_shared/paddle-core.ts");
+  for (const [env, key] of [["sandbox", "pdl_live_apikey_x"], ["production", "pdl_sdbx_apikey_x"], ["production", "   "]] as const) {
+    let reads = 0;
+    const b = build({ env: resolvePaddleEnvironment(env, key) });
+    const orig = b.deps.paddle.getSubscription;
+    b.deps.paddle.getSubscription = async (...a) => { reads++; return orig(...a); };
+    for (const action of ["cancel", "resume", "portal"] as const) {
+      const r = await handleManage(b.deps, "u", action);
+      assert.equal(r.body.reason, "not-configured", `${env}/${key}/${action}`);
+    }
+    assert.deepEqual(b.calls, []);
+    assert.equal(reads, 0);
+  }
+});
