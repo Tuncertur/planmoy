@@ -53,3 +53,12 @@ test("denetçi #49: asistan bir kez açılınca bağlı kalır (durum kaybolmaz)
   assert.match(dash, /assistantMounted && \(/);
   assert.match(dash, /hidden=\{view !== "assistant"/);
 });
+test("denetçi #49: şehir önerileri klavyeyle de seçilebilir (onClick), mousedown yalnız odağı korur", () => {
+  const s = readFileSync("src/components/DistrictSearch.tsx", "utf8");
+  assert.ok(!/onMouseDown=\{\(\) => choose/.test(s), "seçim yalnız mousedown'a bağlı olmamalı");
+  assert.match(s, /onClick=\{\(\) => choose\(typed\)\}/);
+  assert.match(s, /onClick=\{\(\) => choose\(r\.text\)\}/);
+});
+test("denetçi #49: asistan onayı kaydedilmiş gibi 'Akışa eklendi' demez", () => {
+  assert.ok(!readFileSync("src/components/AssistantPanel.tsx", "utf8").includes("Added to flow"));
+});

@@ -121,7 +121,8 @@ export function AssistantPanel({ go, onClose }: { go: (id: string) => void; onCl
       {suggestion && (
         <button className={`assistant-accept ${accepted ? "accepted" : ""}`} onClick={() => setAccepted((v) => !v)}>
           {accepted ? <Check size={14} /> : <Flame size={14} />}
-          {accepted ? tt({ tr: "Akışa eklendi", en: "Added to flow" }) : tt({ tr: "Öneriyi onayla", en: "Approve suggestion" })}
+          {/* Denetçi #49: düğme hiçbir yere kaydetmiyor; "Akışa eklendi" yanıltıcıydı. */}
+          {accepted ? tt({ tr: "Onayladın", en: "You approved it" }) : tt({ tr: "Öneriyi onayla", en: "Approve suggestion" })}
         </button>
       )}
     </section>

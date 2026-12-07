@@ -685,6 +685,7 @@ const t: Record<string, string> = {
   "Inexpensive": "رخيص",
   "Moderately priced": "متوسط السعر",
   "Expensive": "مرتفع السعر",
-  "Very expensive": "مرتفع السعر جدًا"
+  "Very expensive": "مرتفع السعر جدًا",
+  "You approved it": "لقد وافقت عليه"
 };
 export default t;

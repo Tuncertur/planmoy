@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MapPinned } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { useLocationSource } from "../lib/useLocationSource";
@@ -9,6 +9,7 @@ export function DistrictSearch({ userId }: { userId: string }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<{ text: string }[]>([]);
   const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
   // iPhone düzeltmesi (Y-G6, 07.12): "Москва" yazınca öneri gelmezse (ücretsiz planda
   // öneri servisi kapalı, sınır doldu ya da ağ hatası) hiçbir şey olmuyordu. Artık durum
   // söylenir ve yazılan şehir tek dokunuşla seçilebilir.
@@ -63,7 +64,7 @@ export function DistrictSearch({ userId }: { userId: string }) {
   const showPanel = open && typed.length >= 3 && status !== "idle";
 
   return (
-    <div style={{ position: "relative", flex: 1, maxWidth: 200, minWidth: 110 }}>
+    <div ref={wrapRef} style={{ position: "relative", flex: 1, maxWidth: 200, minWidth: 110 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, height: 38, padding: "0 12px", borderRadius: 10, border: "1px solid var(--space-line, rgba(255,255,255,0.15))", background: "var(--space-panel, rgba(255,255,255,0.06))" }}>
         <MapPinned size={14} style={{ opacity: 0.6, flexShrink: 0 }} />
         <input
@@ -73,7 +74,11 @@ export function DistrictSearch({ userId }: { userId: string }) {
             setOpen(true);
           }}
           onFocus={() => setOpen(true)}
-          onBlur={() => setTimeout(() => setOpen(false), 150)}
+          onBlur={(e) => {
+            // Klavyeyle (Tab) öneri düğmesine geçerken panel kapanmasın (denetçi #49).
+            if (wrapRef.current?.contains(e.relatedTarget as Node | null)) return;
+            setTimeout(() => setOpen(false), 150);
+          }}
           onKeyDown={(e) => { if (e.key === "Enter" && query.trim().length >= 3) { e.preventDefault(); void choose(query.trim()); } }}
           enterKeyHint="done"
           autoComplete="off"
@@ -86,7 +91,8 @@ export function DistrictSearch({ userId }: { userId: string }) {
           {results.map((r, i) => (
             <button
               key={i}
-              onMouseDown={() => choose(r.text)}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => choose(r.text)}
               style={{ display: "block", width: "100%", minHeight: 44, padding: "10px 14px", border: 0, background: "transparent", color: "inherit", fontSize: 14, fontWeight: 600, cursor: "pointer", textAlign: "left" }}
             >
               {r.text}
@@ -94,7 +100,8 @@ export function DistrictSearch({ userId }: { userId: string }) {
           ))}
           {!results.some((r) => r.text.trim().toLocaleLowerCase() === typed.toLocaleLowerCase()) && (
             <button
-              onMouseDown={() => choose(typed)}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => choose(typed)}
               style={{ display: "block", width: "100%", minHeight: 44, padding: "10px 14px", border: 0, borderTop: results.length ? "1px solid var(--space-line, #223454)" : 0, background: "transparent", color: "inherit", fontSize: 14, fontWeight: 700, cursor: "pointer", textAlign: "left" }}
             >
               {ttf({ tr: "“{x}” konumunu kullan", en: "Use “{x}” as location" }, { x: typed })}
