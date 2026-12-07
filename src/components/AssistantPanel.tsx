@@ -97,7 +97,7 @@ export function AssistantPanel({ go, onClose }: { go: (id: string) => void; onCl
       )}
 
       <p className="assistant-copy">
-        {tt({ tr: "Takvim, görev, stil ve hedeflerini birlikte düşünerek bir sonraki adımı bulalım.", en: "Let's find your next step by weighing your calendar, tasks, style and goals together." })}
+        {tt({ tr: "Yazdığın konuya göre kısa bir öneri al. Asistan takvimini veya görevlerini okumaz.", en: "Get a short suggestion based on what you type. The assistant doesn't read your calendar or tasks." })}
       </p>
 
       {suggestion ? (
@@ -114,7 +114,7 @@ export function AssistantPanel({ go, onClose }: { go: (id: string) => void; onCl
 
       <button className="assistant-ask" onClick={ask} disabled={loading}>
         <Send size={15} />
-        {loading ? tt({ tr: "Akış okunuyor…", en: "Reading your flow…" }) : suggestion ? tt({ tr: "Yeni öneri al", en: "Get a new suggestion" }) : tt({ tr: "Yapay zeka önerisi al", en: "Get AI advice" })}
+        {loading ? tt({ tr: "Öneri hazırlanıyor…", en: "Preparing a suggestion…" }) : suggestion ? tt({ tr: "Yeni öneri al", en: "Get a new suggestion" }) : tt({ tr: "Yapay zeka önerisi al", en: "Get AI advice" })}
       </button>
 
       <div className="assistant-links">

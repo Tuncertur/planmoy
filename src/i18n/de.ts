@@ -686,6 +686,8 @@ const t: Record<string, string> = {
   "Moderately priced": "Mittlere Preislage",
   "Expensive": "Teuer",
   "Very expensive": "Sehr teuer",
-  "You approved it": "Du hast zugestimmt"
+  "You approved it": "Du hast zugestimmt",
+  "Get a short suggestion based on what you type. The assistant doesn't read your calendar or tasks.": "Erhalte einen kurzen Vorschlag zu dem, was du eingibst. Der Assistent liest weder deinen Kalender noch deine Aufgaben.",
+  "Preparing a suggestion…": "Vorschlag wird vorbereitet…"
 };
 export default t;

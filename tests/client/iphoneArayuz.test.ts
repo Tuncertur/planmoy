@@ -74,3 +74,7 @@ test("denetçi #49: onay düğmesi yalnız gerçek öneride, bozuk şehir öneri
   const d = readFileSync("src/components/DistrictSearch.tsx", "utf8");
   assert.match(d, /typeof \(x as \{ text\?: unknown \}\)\.text === "string"/);
 });
+test("denetçi #49: asistan takvim/görev okuduğunu iddia etmez", () => {
+  const a = readFileSync("src/components/AssistantPanel.tsx", "utf8");
+  assert.ok(!a.includes("Reading your flow") && !a.includes("weighing your calendar"));
+});
