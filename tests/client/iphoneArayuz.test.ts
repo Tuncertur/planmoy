@@ -84,3 +84,13 @@ test("denetçi #49: klavye hesabı görünür bölgenin kaymasını (offsetTop) 
   assert.equal(isHiddenByKeyboard({ top: 100, bottom: 140 }, 400, 12, 300), true);
   assert.equal(isHiddenByKeyboard({ top: 690, bottom: 730 }, 400, 12, 300), true);
 });
+test("menü düğmesi her sayfada sabit: body'ye portal, fixed + safe-area", () => {
+  const d = readFileSync("src/screens/Dashboard.tsx", "utf8");
+  assert.match(d, /createPortal\(\s*<button\s+className="floating-menu-btn"/);
+  const css = readFileSync("src/real-css/core-styles.css", "utf8");
+  const i = css.lastIndexOf(".floating-menu-btn {");
+  const block = css.slice(i, css.indexOf("}", i));
+  assert.match(block, /position: fixed/);
+  assert.match(block, /safe-area-inset-top/);
+  assert.match(block, /backdrop-filter/);
+});

@@ -1,6 +1,7 @@
 import { AiUsageCard } from "../components/AiUsageCard";
 import { SHOT_MODE, SHOT_INTERVAL_MS, SHOT_VIEWS } from "../lib/shotMode";
 import { useEffect, useState, useRef } from "react";
+import { createPortal } from "react-dom";
 import { isNativeApp } from "../lib/paddle";
 import {
   ArrowUpRight, CalendarDays, Check, ChevronRight, ChevronLeft, Menu, Compass, FileText,
@@ -313,16 +314,24 @@ export function Dashboard({ userId, email }: { userId: string; email: string }) 
       {sidebarOpen && (
         <button className="sidebar-backdrop" onClick={() => setSidebarOpen(false)} aria-label={tt({ tr: "Menüyü kapat", en: "Close menu" })} />
       )}
+      {!sidebarOpen &&
+        createPortal(
+          <button
+            className="floating-menu-btn"
+            onClick={() => setSidebarOpen(true)}
+            aria-label={tt({ tr: "Menüyü aç", en: "Open menu" })}
+          >
+            <Menu size={20} />
+          </button>,
+          document.body
+        )}
       <main className="main-canvas">
         <header className="topbar">
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <button
-              className="hamburger-btn"
-              onClick={() => setSidebarOpen((v) => !v)}
-              aria-label={tt({ tr: "Menüyü aç/kapat", en: "Toggle menu" })}
-            >
-              <Menu size={20} />
-            </button>
+            {/* Tuncer isteği (07.12): menü düğmesi her sayfada sol üstte sabit ve yarı saydam.
+                Düğme body'ye portal ile çizilir; `.overview-blue > *` ve animasyonlu ata öğeler
+                position:fixed'i bozmasın. Burada yalnız yer tutucu kalır (başlık kaymasın). */}
+            <span className="hamburger-slot" aria-hidden="true" />
             <button
               className="nav-arrow-btn"
               onClick={goBack}

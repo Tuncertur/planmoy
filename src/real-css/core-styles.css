@@ -463,3 +463,21 @@ html .app-shell .assistant-page .assistant-suggestion p { color: #593626 !import
 html .app-shell .assistant-page input { color: #173e6c !important; background: transparent !important; border: 0 !important; box-shadow: none !important; }
 html .app-shell .assistant-page input::placeholder { color: #7f97ad !important; }
 html .app-shell .assistant-page .assistant-kicker { color: #b15b19 !important; }
+
+/* Sabit menü düğmesi (Tuncer isteği, 07.12): mobil/tablette her sayfada sol üstte, kaydırınca da
+   görünür, yarı saydam; çentik (safe-area) payı bırakılır. Masaüstünde kenar çubuğu zaten açık. */
+.floating-menu-btn, .hamburger-slot { display: none; }
+@media (max-width: 900px) {
+  .hamburger-slot { display: block; flex: 0 0 auto; width: 40px; height: 40px; }
+  .floating-menu-btn {
+    position: fixed; z-index: 150;
+    top: calc(env(safe-area-inset-top, 0px) + 10px);
+    left: calc(env(safe-area-inset-left, 0px) + 12px);
+    display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
+    border: 1px solid rgba(255,255,255,.35); border-radius: 12px;
+    background: rgba(16,42,86,.38); color: #fff; cursor: pointer;
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    box-shadow: 0 6px 18px rgba(0,0,0,.18);
+  }
+  .floating-menu-btn:active { background: rgba(16,42,86,.6); }
+}

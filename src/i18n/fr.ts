@@ -688,6 +688,7 @@ const t: Record<string, string> = {
   "Very expensive": "Très cher",
   "You approved it": "Vous l’avez approuvée",
   "Get a short suggestion based on what you type. The assistant doesn't read your calendar or tasks.": "Obtenez une courte suggestion selon ce que vous saisissez. L’assistant ne lit ni votre calendrier ni vos tâches.",
-  "Preparing a suggestion…": "Préparation d’une suggestion…"
+  "Preparing a suggestion…": "Préparation d’une suggestion…",
+  "Open menu": "Ouvrir le menu"
 };
 export default t;
