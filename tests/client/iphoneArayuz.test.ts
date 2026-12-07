@@ -78,3 +78,9 @@ test("denetçi #49: asistan takvim/görev okuduğunu iddia etmez", () => {
   const a = readFileSync("src/components/AssistantPanel.tsx", "utf8");
   assert.ok(!a.includes("Reading your flow") && !a.includes("weighing your calendar"));
 });
+test("denetçi #49: klavye hesabı görünür bölgenin kaymasını (offsetTop) hesaba katar", () => {
+  // görünür bölge 300px aşağı kaymış, 400px yüksek: 320–360 arası alan görünür
+  assert.equal(isHiddenByKeyboard({ top: 320, bottom: 360 }, 400, 12, 300), false);
+  assert.equal(isHiddenByKeyboard({ top: 100, bottom: 140 }, 400, 12, 300), true);
+  assert.equal(isHiddenByKeyboard({ top: 690, bottom: 730 }, 400, 12, 300), true);
+});

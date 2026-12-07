@@ -3,8 +3,10 @@
 // (visualViewport) dışında kalırsa ortaya kaydırılır. Masaüstünde etkisizdir.
 const EDITABLE = "input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit]), textarea, select, [contenteditable=true]";
 
-export function isHiddenByKeyboard(rect: { top: number; bottom: number }, visibleHeight: number, margin = 12): boolean {
-  return rect.bottom > visibleHeight - margin || rect.top < margin;
+// getBoundingClientRect düzen görünümüne göredir; görünür bölge (visualViewport) iOS'ta
+// klavye açılınca offsetTop kadar kayabilir (denetçi #49) — bu yüzden ikisi birlikte hesaba katılır.
+export function isHiddenByKeyboard(rect: { top: number; bottom: number }, visibleHeight: number, margin = 12, visibleTop = 0): boolean {
+  return rect.bottom > visibleTop + visibleHeight - margin || rect.top < visibleTop + margin;
 }
 
 export function installKeyboardFocusFix(win: Window = window): () => void {
@@ -13,7 +15,7 @@ export function installKeyboardFocusFix(win: Window = window): () => void {
   const reveal = () => {
     const el = win.document.activeElement as HTMLElement | null;
     if (!el || !el.matches?.(EDITABLE)) return;
-    if (isHiddenByKeyboard(el.getBoundingClientRect(), vv.height)) el.scrollIntoView({ block: "center", behavior: "smooth" });
+    if (isHiddenByKeyboard(el.getBoundingClientRect(), vv.height, 12, vv.offsetTop)) el.scrollIntoView({ block: "center", behavior: "smooth" });
   };
   let timer: number | undefined;
   const onFocus = (e: FocusEvent) => {
