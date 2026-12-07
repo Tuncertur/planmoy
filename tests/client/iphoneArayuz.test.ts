@@ -62,3 +62,8 @@ test("denetçi #49: şehir önerileri klavyeyle de seçilebilir (onClick), mouse
 test("denetçi #49: asistan onayı kaydedilmiş gibi 'Akışa eklendi' demez", () => {
   assert.ok(!readFileSync("src/components/AssistantPanel.tsx", "utf8").includes("Added to flow"));
 });
+test("denetçi #49: yeni öneri istenince önceki onay sıfırlanır", () => {
+  const s = readFileSync("src/components/AssistantPanel.tsx", "utf8");
+  const i = s.indexOf("async function ask()");
+  assert.ok(i > 0 && s.indexOf("setAccepted(false)", i) > i && s.indexOf("setAccepted(false)", i) < s.indexOf("findBlockedTerm(query)", i));
+});

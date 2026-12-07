@@ -39,6 +39,7 @@ export function AssistantPanel({ go, onClose }: { go: (id: string) => void; onCl
   );
 
   async function ask() {
+    setAccepted(false); // denetçi #49: önceki onay yeni öneriye/mesaja taşınmasın
     if (findBlockedTerm(query)) {
       setSuggestion(moderationMessage);
       return;
