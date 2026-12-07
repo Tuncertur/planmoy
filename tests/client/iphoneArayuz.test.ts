@@ -84,13 +84,24 @@ test("denetçi #49: klavye hesabı görünür bölgenin kaymasını (offsetTop) 
   assert.equal(isHiddenByKeyboard({ top: 100, bottom: 140 }, 400, 12, 300), true);
   assert.equal(isHiddenByKeyboard({ top: 690, bottom: 730 }, 400, 12, 300), true);
 });
-test("menü düğmesi her sayfada sabit: body'ye portal, fixed + safe-area", () => {
+test("menü düğmesi: kaynakta body'ye portal, fixed + safe-area, menü açıkken yok, 44px dokunma alanı", () => {
+  // Not: bu test kaynak metnini denetler; kaydırma sırasında görünürlük iPhone 13
+  // emülasyonu (Playwright) ekran görüntüleriyle doğrulandı, gerçek cihaz testi ayrı.
   const d = readFileSync("src/screens/Dashboard.tsx", "utf8");
-  assert.match(d, /createPortal\(\s*<button\s+className="floating-menu-btn"/);
+  const m = d.match(/\{!sidebarOpen &&\s*createPortal\(\s*<button\s+className="floating-menu-btn"([\s\S]*?)<\/button>,\s*document\.body\s*\)\}/);
+  assert.ok(m, "düğme yalnız menü kapalıyken, document.body'ye portal ile çizilmeli");
+  assert.match(m[1], /onClick=\{\(\) => setSidebarOpen\(true\)\}/);
+  assert.match(m[1], /aria-label=\{tt\(\{ tr: "Menüyü aç"/);
+  // Menü kapatma yolu (arka perde) duruyor.
+  assert.match(d, /className="sidebar-backdrop" onClick=\{\(\) => setSidebarOpen\(false\)\}/);
   const css = readFileSync("src/real-css/core-styles.css", "utf8");
   const i = css.lastIndexOf(".floating-menu-btn {");
   const block = css.slice(i, css.indexOf("}", i));
   assert.match(block, /position: fixed/);
   assert.match(block, /safe-area-inset-top/);
+  assert.match(block, /safe-area-inset-left/);
   assert.match(block, /backdrop-filter/);
+  const w = Number(block.match(/width: (\d+)px/)?.[1]);
+  const h = Number(block.match(/height: (\d+)px/)?.[1]);
+  assert.ok(w >= 44 && h >= 44, "Apple önerisi: en az 44x44 dokunma alanı");
 });
