@@ -276,3 +276,14 @@ test("sandbox izolasyonu: izinli olmayan kullanıcı not-allowed; Paddle/kilit/D
   assert.deepEqual(r.body, { ok: false, reason: "not-allowed" });
   assert.equal(b.calls.length, 0);
 });
+
+test("Y-G1: ortam ↔ anahtar çelişkisinde giriş yapılandırmasından handler'a checkout kapalı; Paddle/DB çağrısı 0", async () => {
+  const { paddleConfigFromEnv } = await import("../_shared/paddle-core.ts");
+  const cfg = (e: string, k: string) => paddleConfigFromEnv((n) => ({ PADDLE_ENVIRONMENT: e, PADDLE_API_KEY: k } as Record<string, string>)[n]);
+  for (const [env, key] of [["sandbox", "pdl_live_apikey_x"], ["production", "pdl_sdbx_apikey_x"], ["production", "   "]] as const) {
+    const b = build({ env: cfg(env, key).environment, apiKey: cfg(env, key).hasApiKey });
+    const r = await handleCheckout(b.deps, USER, "solo");
+    assert.equal(r.body.reason, "not-configured", `${env}/${key}`);
+    assert.deepEqual(b.calls, []);
+  }
+});

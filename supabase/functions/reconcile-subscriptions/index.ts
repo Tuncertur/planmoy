@@ -6,7 +6,7 @@
 // Diğer secrets: PADDLE_API_KEY, PADDLE_ENVIRONMENT, PADDLE_PRICE_PERSONAL/SOLO/STUDIO. Tablo: subscription_repairs (0028), subscriptions.pending_plan* (0029).
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
-import { buildPriceTierMap, parseUserAllowlist, PRICE_ENV_BY_TIER, userAllowedFor, type PaidTier } from "../_shared/paddle-core.ts";
+import { buildPriceTierMap, parseUserAllowlist, PRICE_ENV_BY_TIER, paddleConfigFromEnv, paddleConfigGate, userAllowedFor, type PaidTier } from "../_shared/paddle-core.ts";
 import { reconcile, type DbRow, type Options, type ReconcileDeps } from "./logic.ts";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -29,10 +29,10 @@ serve(async (req) => {
   const mode = body.mode ?? "report";
   if (!MODES.includes(mode)) return json({ ok: false, reason: "invalid-mode" }, 400);
 
-  const envRaw = Deno.env.get("PADDLE_ENVIRONMENT");
-  const environment = envRaw === "sandbox" || envRaw === "production" ? envRaw : null;
-  const apiKey = Deno.env.get("PADDLE_API_KEY") ?? "";
-  if (!environment || !apiKey) return json({ ok: false, reason: "not-configured" }, 503); // fail-closed
+  const paddleCfg = paddleConfigFromEnv((n) => Deno.env.get(n));
+  const { environment, apiKey } = paddleCfg; // Y-G1: boş/çelişkili = null (fail-closed)
+  const gate = paddleConfigGate(paddleCfg); // fail-closed: Paddle adresi seçilmeden ve çağrı yapılmadan önce
+  if (gate || !environment) return json(gate?.body ?? { ok: false, reason: "not-configured" }, 503);
   const base = environment === "production" ? "https://api.paddle.com" : "https://sandbox-api.paddle.com";
   let priceTier: Record<string, PaidTier>;
   try { priceTier = buildPriceTierMap((n) => Deno.env.get(n)); } catch (e) { return json({ ok: false, reason: "price-config-invalid", detail: String(e) }, 503); }

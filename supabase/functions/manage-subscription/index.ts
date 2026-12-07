@@ -3,7 +3,7 @@
 // Secrets: PADDLE_API_KEY, PADDLE_ENVIRONMENT ("sandbox"|"production"). Eksik/belirsizse "not-configured" (fail-closed).
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
-import { parseUserAllowlist, userAllowedFor } from "../_shared/paddle-core.ts";
+import { parseUserAllowlist, paddleConfigFromEnv, userAllowedFor } from "../_shared/paddle-core.ts";
 import { handleManage, type ManageDeps } from "./logic.ts";
 
 const corsHeaders = {
@@ -26,9 +26,7 @@ serve(async (req) => {
   if (user.is_anonymous) return json({ ok: false, reason: "anonymous-user" });
 
   const body = await req.json().catch(() => ({}));
-  const envRaw = Deno.env.get("PADDLE_ENVIRONMENT");
-  const environment = envRaw === "sandbox" || envRaw === "production" ? envRaw : null;
-  const apiKey = Deno.env.get("PADDLE_API_KEY") ?? "";
+  const { environment, apiKey } = paddleConfigFromEnv((n) => Deno.env.get(n)); // Y-G1: boş/çelişkili = null (fail-closed)
   const base = environment === "production" ? "https://api.paddle.com" : "https://sandbox-api.paddle.com";
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const call = (method: string, path: string, b?: unknown) =>

@@ -126,3 +126,39 @@ export function userAllowedFor(environment: "sandbox" | "production" | null, all
   if (environment === "sandbox") return allow.has(userId.toLowerCase());
   return false;
 }
+
+// ---------------------------------------------------------------------------
+// Y-G1: ortam ↔ API anahtarı tutarlılığı (sunucu). Yeni Paddle anahtarları ortamı öneklerinde taşır:
+// `pdl_live_apikey_…` = canlı, `pdl_sdbx_apikey_…` = sandbox (developer.paddle.com/changelog/2025/api-key-improvements).
+// PADDLE_ENVIRONMENT ile anahtar öneki çelişirse ortam BELİRSİZ sayılır (null) → işlevler "not-configured" ile kapanır.
+// Eski biçimli (öneksiz) anahtarlar Paddle'da hâlâ geçerli; onlarda ortam anahtardan okunamaz, yalnız PADDLE_ENVIRONMENT geçerlidir.
+// ---------------------------------------------------------------------------
+export type PaddleEnv = "sandbox" | "production";
+export function apiKeyEnvironment(apiKey: string | undefined | null): PaddleEnv | "legacy" | null {
+  const k = (apiKey ?? "").trim();
+  if (!k) return null;
+  if (k.startsWith("pdl_live_")) return "production";
+  if (k.startsWith("pdl_sdbx_")) return "sandbox";
+  if (k.startsWith("pdl_")) return null; // tanınmayan yeni önek: tahmin yok
+  return "legacy";
+}
+export function resolvePaddleEnvironment(envRaw: string | undefined | null, apiKey: string | undefined | null): PaddleEnv | null {
+  const env = envRaw === "sandbox" || envRaw === "production" ? envRaw : null;
+  if (!env) return null;
+  const fromKey = apiKeyEnvironment(apiKey);
+  if (fromKey === null) return (apiKey ?? "") === "" ? env : null; // hiç anahtar yoksa hasApiKey kapatır; yalnız boşluk/tanınmayan önek = null
+  if (fromKey === "legacy") return env;
+  return fromKey === env ? env : null;
+}
+
+/** Dört ödeme işlevinin giriş noktası yapılandırması (tek yer). `get` = Deno.env.get. Yalnız boşluk anahtar = yok. */
+export function paddleConfigFromEnv(get: (name: string) => string | undefined): { environment: PaddleEnv | null; apiKey: string; hasApiKey: boolean } {
+  const apiKey = (get("PADDLE_API_KEY") ?? "").trim();
+  const environment = apiKey ? resolvePaddleEnvironment(get("PADDLE_ENVIRONMENT"), apiKey) : null;
+  return { environment, apiKey, hasApiKey: apiKey.length > 0 };
+}
+
+/** Paddle'a gitmeden önceki kapı: ortam veya anahtar yoksa 503 not-configured (reconcile-subscriptions). null = devam. */
+export function paddleConfigGate(cfg: { environment: PaddleEnv | null; hasApiKey: boolean }): { status: 503; body: { ok: false; reason: "not-configured" } } | null {
+  return cfg.environment && cfg.hasApiKey ? null : { status: 503, body: { ok: false, reason: "not-configured" } };
+}
