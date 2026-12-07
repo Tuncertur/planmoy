@@ -43,3 +43,13 @@ test("şehir araması: öneri gelmezse yazılan şehir seçilebilir", () => {
   assert.match(s, /choose\(typed\)/);
   assert.match(s, /capReached/);
 });
+test("denetçi #49: yeni sorguda eski şehir önerileri temizlenir", () => {
+  const s = readFileSync("src/components/DistrictSearch.tsx", "utf8");
+  const i = s.indexOf('setStatus("loading")');
+  assert.ok(i > 0 && s.lastIndexOf("setResults([])", i) > s.lastIndexOf("let cancelled", i), "loading öncesi sonuçlar temizlenmeli");
+});
+test("denetçi #49: asistan bir kez açılınca bağlı kalır (durum kaybolmaz)", () => {
+  const dash = readFileSync("src/screens/Dashboard.tsx", "utf8");
+  assert.match(dash, /assistantMounted && \(/);
+  assert.match(dash, /hidden=\{view !== "assistant"/);
+});

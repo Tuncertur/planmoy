@@ -21,6 +21,8 @@ export function DistrictSearch({ userId }: { userId: string }) {
       return;
     }
     let cancelled = false;
+    // Denetçi bulgusu (#49): yeni yanıt beklenirken önceki sorgunun önerileri seçilebilir kalmasın.
+    setResults([]);
     setStatus("loading");
     const timer = setTimeout(() => {
       supabase.functions

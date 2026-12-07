@@ -150,6 +150,8 @@ export function Dashboard({ userId, email }: { userId: string; email: string }) 
     return () => clearInterval(t);
   }, []);
   const [viewHistory, setViewHistory] = useState<ViewId[]>(["flow"]);
+  const [assistantMounted, setAssistantMounted] = useState(false);
+  if (view === "assistant" && !assistantMounted) setAssistantMounted(true);
   const [historyIndex, setHistoryIndex] = useState(0);
 
   // Madde (kullanıcı isteği): geri/ileri gezinme — tarayıcı gibi, hangi
@@ -432,8 +434,10 @@ export function Dashboard({ userId, email }: { userId: string; email: string }) 
         {view === "sports" && <PanelWrap><SportsScreen /></PanelWrap>}
         {view === "space" && <PanelWrap><SpaceScreen userId={userId} /></PanelWrap>}
         {view === "intelligence" && <PanelWrap><IntelligenceScreen userId={userId} /></PanelWrap>}
-        {view === "assistant" && (
-          <PanelWrap>
+        {/* Denetçi bulgusu (#49): asistan bir kez açıldıktan sonra bağlı kalır, sayfadan çıkınca
+            sorgu/öneri/onay durumu kaybolmaz (eski pencere de böyleydi). İşletme modunda gösterilmez. */}
+        {assistantMounted && (
+          <PanelWrap hidden={view !== "assistant" || mode !== "personal"}>
             <AssistantPanel go={(id) => navigateTo(id as ViewId)} onClose={() => (historyIndex > 0 ? goBack() : navigateTo("flow"))} />
           </PanelWrap>
         )}
@@ -479,8 +483,8 @@ export function Dashboard({ userId, email }: { userId: string; email: string }) 
   );
 }
 
-function PanelWrap({ children }: { children: React.ReactNode }) {
-  return <section style={{ marginTop: 18 }}>{children}</section>;
+function PanelWrap({ children, hidden }: { children: React.ReactNode; hidden?: boolean }) {
+  return <section style={{ marginTop: 18 }} hidden={hidden}>{children}</section>;
 }
 
 function PanelHeading({ eyebrow, title, action }: { eyebrow: string; title: string; action?: React.ReactNode }) {
