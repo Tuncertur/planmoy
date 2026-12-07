@@ -8,8 +8,8 @@ sunucu dağıtımı DEĞİLDİR. Her biri sahibin ayrı açık onayını ister.
 |---|---|
 | Paket | `com.planmoy.app` |
 | Sürüm adı (`versionName`) | `1.0.1` (önceki: `1.0.0`) |
-| Sürüm kodu (`versionCode`) | Derlemede atanır: Codemagic `android-release` → `BUILD_NUMBER + 100`. Play'deki mevcut koddan **büyük** olmalı; derleme raporundaki `buildNumber` ile yükleme öncesi karşılaştırılır. Play'deki mevcut kod depo kayıtlarından kesinleştirilemedi (kayıtlardaki adaylar 106–110); bu yüzden yeni kod **en az 111** olmalı ve yükleme öncesi Play Console'daki üretim sürüm koduyla karşılaştırılmalıdır. `build.gradle` içindeki varsayılan `4` yalnız yerel derleme içindir; mağaza derlemesinde kullanılmaz |
-| Kaynak | Bu PR birleştikten sonraki `main` (commit SHA derleme raporuna yazılır) |
+| Sürüm kodu (`versionCode`) | Derlemede atanır: Codemagic `android-release` → `BUILD_NUMBER + 100`. Play'deki mevcut koddan **büyük** olmalı; derleme raporundaki `buildNumber` ile yükleme öncesi karşılaştırılır. Üretimdeki kod 108 (sahip teyidi 05.12); 111 bu daldan alınan imzalı derlemede kullanıldı. Bundan sonraki her derleme **en az 112** olmalı ve yükleme öncesi Play Console'daki en yüksek kodla karşılaştırılmalıdır. `build.gradle` içindeki varsayılan `4` yalnız yerel derleme içindir; mağaza derlemesinde kullanılmaz |
+| Kaynak | 111: bu dalın `09cb203` commit'i. Yeni derleme alınırsa commit SHA derleme raporuna yazılır (aşağıdaki A/B tablosu) |
 
 ## 1.0.0'dan bu yana kullanıcıya görünen değişiklikler
 - İlaç hatırlatma bölümü kaldırıldı (#34).
@@ -25,16 +25,62 @@ sunucu dağıtımı DEĞİLDİR. Her biri sahibin ayrı açık onayını ister.
 **en-US**
 > In this update: the medication reminder section has been removed. AI suggestions are turned off for now. An age declaration (16+) was added at sign-up. The app now asks only for approximate location. Stability and security improvements.
 
+## Durum (07.12.2026) — iki derleme seçeneği
+Kayıtlı olgular (kanıt türü ayrı yazılır; biri diğerinin yerine geçmez):
+- Üretim kanalındaki sürüm kodu **108 (1.0.0)**: sahip teyidi (05.12, Play Console). Kod 108 = Codemagic
+  `android-release` derleme no 8 = commit `6457bb9` (derleme raporu; depo kaydı). Bu commit'te ilaç ekranı vardır.
+- İmzalı **1.0.1 derlemesi alındı**: commit `09cb203` (bu dal), sürüm kodu **111** (derleme raporu; depo kaydı).
+- 111'in iç test kanalına yüklendiği yalnız oturum kaydıdır; salt okunur Play kanal kaydı depoda **yok →
+  DOĞRULANMADI**. 108 → 111 geçişinin cihaz sonucu kayıtta yok.
+- Herkese açık mağaza sayfası bu hazırlıkta okunamadı; mağazadaki güncel açıklama, ekran görüntüsü ve
+  veri güvenliği beyanı **DOĞRULANMADI**.
+
+Hangi derlemenin üretime gideceği sahibin kararıdır. Farklar (kod okundu; `09cb203` ↔ `main` `4a762b8`):
+
+| | A — mevcut 111 (`09cb203`) | B — `main` üzerinden yeni derleme (kod en az 112) |
+|---|---|---|
+| İlaç ekranı | yok | yok |
+| Dış yapay zekâ çağrısı | yok (sunucu kapalı yanıt verir) | yok (aynı sunucu yanıtı; `src/lib/ai.ts` değişmedi) |
+| Uygulama içi gizlilik metni | **eski**: alıcılar listesinde yapay zekâ sağlayıcısı satırı durur (gerçek durumla uyuşmaz) | güncel (#47) |
+| "Akıllı Plan" (#45, #46) | yok | **var**: öneri gösterilir. Sunucuda 0037 uygulanmadıysa "Takvime ekle" çalışmaz, "bu sürümde henüz kullanılamıyor" yazar ve takvime hiçbir şey yazılmaz; süre ve son tarih alanları görünmez |
+| Sunucu ön şartı | yok | 0037 ve 0038'in canlıya uygulanması (ayrı onay); uygulanmadan gönderilirse kullanıcı yarım çalışan bir bölüm görür |
+| Dış açıklama (`plan-explain`) | yok | kapalı: fonksiyon dağıtılmadı, kayıtlı sağlayıcı yok; istemci kendi metnini gösterir |
+| Cihaz denemesi | imzalı paket var; sonuç kayıtta yok | derleme yok; iç test baştan yapılır |
+| Bu belgedeki "Yenilikler" metni | geçerli | aşağıdaki B metni kullanılır |
+
+B seçilirse "Yenilikler" metni (taslak; 0037/0038 uygulanmış olmalı, yoksa son cümle çıkarılır):
+
+**tr-TR**
+> Bu güncellemede: ilaç hatırlatma bölümü kaldırıldı. Yapay zekâ önerileri şimdilik kapalı. Kayıt sırasında yaş beyanı eklendi (16+). Uygulama artık yalnız yaklaşık konum izni ister. Yeni: görevlerin için takvimindeki boş saatlere göre zaman önerisi (uygulamanın kendi hesabı; yapay zekâ değil).
+
+**en-US**
+> In this update: the medication reminder section has been removed. AI suggestions are turned off for now. An age declaration (16+) was added at sign-up. The app now asks only for approximate location. New: time suggestions for your tasks based on free slots in your calendar (calculated by the app itself, not AI).
+
+## Mağaza kaydı kontrol listesi (gönderimden önce Play Console'da; depo kaydına göre beklenen)
+Bu liste mağazadaki mevcut beyanı doğrulamaz; her satır Play Console'da gözle karşılaştırılır.
+
+| Alan | Depo kaydına göre beklenen | Kaynak |
+|---|---|---|
+| İzinler | İnternet, yaklaşık konum, kamera, bildirim. Kesin konum **yok** | `android/app/src/main/AndroidManifest.xml` |
+| Veri güvenliği: konum | Yalnız yaklaşık konum; yalnız Keşfet kullanılırken | gizlilik metni §2 |
+| Veri güvenliği: sağlık | İlaç bölümü kaldırıldı; yeni kayıt toplanmaz. Eski kayıtlar sunucuda silinene kadar saklanır (0036 uygulanmadı). Beyanın "toplanmıyor" yapılıp yapılamayacağı bu saklama nedeniyle **hukuk kontrolü ister** | gizlilik metni §2; "Güncellemede veri" |
+| Veri güvenliği: üçüncü taraf paylaşımı | Dış yapay zekâ sağlayıcısına veri gönderilmez (sunucu 04.12'den beri). Beyanda yapay zekâ sağlayıcısı alıcı olarak duruyorsa kaldırılır | #39, #47 |
+| Veri güvenliği: fotoğraf | StyleSync gardırop fotoğrafları, isteğe bağlı | gizlilik metni §2 |
+| Veri güvenliği: kimlik ve hesap | E-posta, isteğe bağlı telefon, Google/Apple giriş kimliği, hesap içeriği | gizlilik metni §2 |
+| Açıklama ve ekran görüntüleri | "ilaç" ve yapay zekâ önerisi vaadi geçmez | mağaza sayfası okunamadı: DOĞRULANMADI |
+| Hedef kitle / yaş | Kayıtta 16+ beyanı; mağaza yaş beyanı bununla çelişmez | #35 |
+| Gizlilik politikası bağlantısı | Web'deki güncel metni (#47 sonrası) açar | web yayını ayrıca doğrulanmadı |
+
 ## Gönderimden önce (sıra önemli)
 1. **TAMAMLANDI (04.12.2026 18:19 UTC, sahip onayıyla):** sunucudaki `ai-suggest` fonksiyonu `main`
    sürümüne (`472cf93`) getirildi; dağıtım sonrası canlı kaynak bu commit'le karşılaştırıldı (aynı).
    Eski ve yeni uygulama sürümleri artık aynı kapalı yanıtı alır; eski sürümün bu yanıtı hata
    vermeden karşıladığı sentetik testle gösterildi (#44; gerçek cihazda denenmedi).
-2. Codemagic `android-release ref=main` derlemesi (imzalı AAB); rapordaki commit ve sürüm kodu kaydedilir.
-3. Mağaza metinleri: açıklamada ve ekran görüntülerinde "ilaç" ifadesi kalmadığı kontrol edilir;
-   veri güvenliği formu yeni izin ve veri kapsamına göre gözden geçirilir.
-4. Gizlilik metnindeki yapay zekâ sağlayıcısı satırı düzeltilir (ayrı PR; 1. adım tamamlandığı için
-   artık yapılabilir; canlı metin yayını ayrı onay).
+2. **TAMAMLANDI (05.12.2026, sahip onayıyla, yalnız derleme):** imzalı AAB, commit `09cb203`, sürüm kodu 111.
+   B seçilirse `main` üzerinden yeni derleme ayrı onay ister.
+3. Mağaza metinleri ve veri güvenliği formu: yukarıdaki "Mağaza kaydı kontrol listesi" ile karşılaştırılır.
+4. **KOD TAMAMLANDI (06.12.2026, #47 `main`'de):** gizlilik metnindeki yapay zekâ sağlayıcısı satırı
+   düzeltildi. 111 paketi bu düzeltmeyi içermez (A/B tablosu); web'deki metnin yayına çıktığı ayrıca doğrulanmadı.
 5. Hukuk ve güvenlik kontrolü + sahip onayı → önce iç test kanalı, sonra üretim.
 
 ## Derleme öncesi yeniden kontrol
@@ -52,9 +98,9 @@ denenmedi (iç test kanalında denenecek).
 ## Bu sürümde OLMAYANLAR
 - Yeni yapay zekâ sağlayıcısı (seçilmedi).
 - Yaş beyanının sunucu kaydı (#42 açık).
-- Sağlayıcısız zaman önerisi ("Akıllı Plan", #45 ve #46 açık).
+- Sağlayıcısız zaman önerisi ("Akıllı Plan"; #45 ve #46 `main`'de): 111'de yok, B'de var.
 - Uygulama içi satın alma (kapalı).
-- Veritabanı değişikliği: bu sürüm yeni migration gerektirmez; 0035–0037 ayrı onayla uygulanır.
+- Veritabanı değişikliği: 111 yeni migration gerektirmez. B için 0037/0038 ön şarttır; hepsi ayrı onayla uygulanır.
 
 ## Geri alma
 Play'de önceki sürüm kodu yeniden öne alınamaz; geri alma, düzeltilmiş daha yüksek kodlu derleme ile
