@@ -689,6 +689,15 @@ const t: Record<string, string> = {
   "You approved it": "La aprobaste",
   "Get a short suggestion based on what you type. The assistant doesn't read your calendar or tasks.": "Recibe una breve sugerencia según lo que escribas. El asistente no lee tu calendario ni tus tareas.",
   "Preparing a suggestion…": "Preparando una sugerencia…",
-  "Open menu": "Abrir menú"
+  "Open menu": "Abrir menú",
+  "📍 Use my current location (GPS)": "📍 Usar mi ubicación actual (GPS)",
+  "Current location (GPS)": "Ubicación actual (GPS)",
+  "GPS location": "Ubicación GPS",
+  "Choose city": "Elegir ciudad",
+  "Location: {x}. Change": "Ubicación: {x}. Cambiar",
+  "estimated": "estimada",
+  "Location not found; estimate from device time zone: {x}.": "No se encontró la ubicación; estimación según la zona horaria del dispositivo: {x}.",
+  "Use my GPS location": "Usar mi ubicación GPS",
+  "Use estimated location: {x}": "Usar ubicación estimada: {x}"
 };
 export default t;

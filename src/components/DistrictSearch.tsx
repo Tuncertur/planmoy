@@ -4,7 +4,7 @@ import { supabase } from "../lib/supabase";
 import { useLocationSource } from "../lib/useLocationSource";
 import { getActiveLang, tt, ttf } from "../lib/i18n";
 
-export function DistrictSearch({ userId }: { userId: string }) {
+export function DistrictSearch({ userId, wide = false, onDone }: { userId: string; wide?: boolean; onDone?: () => void }) {
   const location = useLocationSource(userId);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<{ text: string }[]>([]);
@@ -14,9 +14,20 @@ export function DistrictSearch({ userId }: { userId: string }) {
   // öneri servisi kapalı, sınır doldu ya da ağ hatası) hiçbir şey olmuyordu. Artık durum
   // söylenir ve yazılan şehir tek dokunuşla seçilebilir.
   const [status, setStatus] = useState<"idle" | "loading" | "done" | "limit" | "error">("idle");
+  // Tuncer isteği (07.12): kutu o anki konumu göstersin ama değiştirilebilsin.
+  // editing=false iken kutuda geçerli konum yazar; dokununca düzenlenir. Öneri araması
+  // yalnız kullanıcı metni değiştirince (dirty) başlar, odaklanınca boşuna istek gitmez.
+  const [editing, setEditing] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const current =
+    location.activeSource === "manual"
+      ? location.savedManualAddress
+      : location.activeSource === "gps"
+      ? tt({ tr: "Mevcut konum (GPS)", en: "Current location (GPS)" })
+      : "";
 
   useEffect(() => {
-    if (query.trim().length < 3) {
+    if (!dirty || query.trim().length < 3) {
       setResults([]);
       setStatus("idle");
       return;
@@ -51,7 +62,7 @@ export function DistrictSearch({ userId }: { userId: string }) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [query]);
+  }, [query, dirty]);
 
   async function choose(text: string) {
     location.setManualAddress(text);
@@ -60,37 +71,77 @@ export function DistrictSearch({ userId }: { userId: string }) {
     setResults([]);
     setStatus("idle");
     setOpen(false);
+    setEditing(false);
+    setDirty(false);
+    onDone?.();
+  }
+
+  async function switchToGps() {
+    await location.clearManualAddress();
+    location.useGps();
+    setQuery("");
+    setOpen(false);
+    setEditing(false);
+    setDirty(false);
+    onDone?.();
   }
 
   const typed = query.trim();
-  const showPanel = open && typed.length >= 3 && status !== "idle";
+  const showSearch = dirty && typed.length >= 3 && status !== "idle";
+  const showGpsOption = !wide && location.activeSource === "manual";
+  const showPanel = open && editing && (showSearch || showGpsOption);
 
   return (
-    <div ref={wrapRef} style={{ position: "relative", flex: 1, maxWidth: 200, minWidth: 110 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, height: 38, padding: "0 12px", borderRadius: 10, border: "1px solid var(--space-line, rgba(255,255,255,0.15))", background: "var(--space-panel, rgba(255,255,255,0.06))" }}>
+    <div ref={wrapRef} className="district-search" style={{ position: "relative", flex: 1, maxWidth: wide ? "none" : 200, minWidth: 110 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, height: wide ? 44 : 38, padding: "0 12px", borderRadius: 10, border: "1px solid var(--space-line, rgba(255,255,255,0.15))", background: "var(--space-panel, rgba(255,255,255,0.06))" }}>
         <MapPinned size={14} style={{ opacity: 0.6, flexShrink: 0 }} />
         <input
-          value={query}
+          value={editing ? query : current}
+          aria-label={tt({ tr: "Konum", en: "Location" })}
           onChange={(e) => {
             setQuery(e.target.value);
+            setDirty(true);
             setOpen(true);
           }}
-          onFocus={() => setOpen(true)}
+          onFocus={(e) => {
+            if (!editing) {
+              setEditing(true);
+              setDirty(false);
+              setQuery(location.activeSource === "manual" ? location.savedManualAddress : "");
+              const el = e.currentTarget;
+              setTimeout(() => el.select(), 0);
+            }
+            setOpen(true);
+          }}
           onBlur={(e) => {
             // Klavyeyle (Tab) öneri düğmesine geçerken panel kapanmasın (denetçi #49).
             if (wrapRef.current?.contains(e.relatedTarget as Node | null)) return;
-            setTimeout(() => setOpen(false), 150);
+            setTimeout(() => {
+              setOpen(false);
+              setEditing(false);
+              setDirty(false);
+              setQuery("");
+            }, 150);
           }}
-          onKeyDown={(e) => { if (e.key === "Enter" && query.trim().length >= 3) { e.preventDefault(); void choose(query.trim()); } }}
+          onKeyDown={(e) => { if (e.key === "Enter" && dirty && query.trim().length >= 3) { e.preventDefault(); void choose(query.trim()); } }}
           enterKeyHint="done"
           autoComplete="off"
           placeholder={tt({ tr: "Şehir/bölge yaz…", en: "Type a city…" })}
-          style={{ flex: 1, minWidth: 0, background: "transparent", border: 0, outline: "none", color: "inherit", fontSize: 12, fontWeight: 600 }}
+          style={{ flex: 1, minWidth: 0, background: "transparent", border: 0, outline: "none", color: "inherit", fontSize: wide ? 16 : 12, fontWeight: 600 }}
         />
       </div>
       {showPanel && (
-        <div style={{ position: "absolute", top: 44, right: 0, width: "min(320px, calc(100vw - 32px))", background: "#0f1c38", color: "#eef4ff", border: "1px solid #2c4166", borderRadius: 12, boxShadow: "0 20px 50px rgba(0,0,0,0.3)", overflow: "hidden", zIndex: 100 }}>
-          {results.map((r, i) => (
+        <div style={{ position: wide ? "static" : "absolute", marginTop: wide ? 8 : 0, top: 44, right: 0, width: wide ? "100%" : "min(320px, calc(100vw - 32px))", background: "#0f1c38", color: "#eef4ff", border: "1px solid #2c4166", borderRadius: 12, boxShadow: "0 20px 50px rgba(0,0,0,0.3)", overflow: "hidden", zIndex: 100 }}>
+          {showGpsOption && (
+            <button
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => void switchToGps()}
+              style={{ display: "block", width: "100%", minHeight: 44, padding: "10px 14px", border: 0, borderBottom: showSearch ? "1px solid var(--space-line, #223454)" : 0, background: "transparent", color: "inherit", fontSize: 14, fontWeight: 700, cursor: "pointer", textAlign: "left" }}
+            >
+              {tt({ tr: "📍 Mevcut konumumu kullan (GPS)", en: "📍 Use my current location (GPS)" })}
+            </button>
+          )}
+          {showSearch && results.map((r, i) => (
             <button
               key={i}
               onMouseDown={(e) => e.preventDefault()}
@@ -100,7 +151,7 @@ export function DistrictSearch({ userId }: { userId: string }) {
               {r.text}
             </button>
           ))}
-          {!results.some((r) => r.text.trim().toLocaleLowerCase() === typed.toLocaleLowerCase()) && (
+          {showSearch && !results.some((r) => r.text.trim().toLocaleLowerCase() === typed.toLocaleLowerCase()) && (
             <button
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => choose(typed)}
@@ -109,7 +160,7 @@ export function DistrictSearch({ userId }: { userId: string }) {
               {ttf({ tr: "“{x}” konumunu kullan", en: "Use “{x}” as location" }, { x: typed })}
             </button>
           )}
-          {status !== "done" && (
+          {showSearch && status !== "done" && (
             <p style={{ margin: 0, padding: "6px 14px 10px", fontSize: 12, opacity: 0.75 }}>
               {status === "loading"
                 ? tt({ tr: "Öneriler aranıyor…", en: "Looking for suggestions…" })

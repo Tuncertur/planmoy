@@ -109,3 +109,35 @@ test("menü düğmesi: menü kapanınca odak düğmeye döner", () => {
   const d = readFileSync("src/screens/Dashboard.tsx", "utf8");
   assert.match(d, /if \(sidebarWasOpen\.current && !sidebarOpen\) menuBtnRef\.current\?\.focus\(\);/);
 });
+test("konum kutusu: geçerli konumu gösterir, dokununca düzenlenir, GPS'e dönülebilir", () => {
+  const d = readFileSync("src/components/DistrictSearch.tsx", "utf8");
+  assert.match(d, /value=\{editing \? query : current\}/);
+  assert.match(d, /location\.activeSource === "manual"\s*\?\s*location\.savedManualAddress/);
+  // Odaklanınca öneri servisine boşuna istek gitmesin: arama yalnız metin değişince.
+  assert.match(d, /if \(!dirty \|\| query\.trim\(\)\.length < 3\)/);
+  assert.match(d, /await location\.clearManualAddress\(\);\s*location\.useGps\(\);/);
+});
+import { cityFromTimeZone, nearestCity } from "../../src/lib/approxCity.ts";
+test("tahmini konum: saat diliminden şehir (veri cihazdan çıkmaz)", () => {
+  assert.equal(cityFromTimeZone("Europe/Moscow", "ru"), "Москва");
+  assert.equal(cityFromTimeZone("Europe/Istanbul", "tr"), "İstanbul");
+  assert.equal(cityFromTimeZone("Europe/Moscow", "de"), "Moscow");
+  assert.equal(cityFromTimeZone("Pacific/Fiji", "tr"), null);
+  assert.equal(cityFromTimeZone(undefined, "tr"), null);
+});
+test("GPS şehri: en yakın bilinen şehir, uzaksa null", () => {
+  assert.equal(nearestCity(55.75, 37.6, "ru"), "Москва");
+  assert.equal(nearestCity(41.04, 29.0, "tr"), "İstanbul");
+  assert.equal(nearestCity(0, -150, "tr"), null);
+});
+test("konum çipi: sağ üstte portal, tema düğmesi telefonda menüye taşındı", () => {
+  const chip = readFileSync("src/components/LocationChip.tsx", "utf8");
+  assert.match(chip, /createPortal\(/);
+  assert.match(chip, /document\.body/);
+  const d = readFileSync("src/screens/Dashboard.tsx", "utf8");
+  assert.match(d, /<ThemeSwitcher inline \/>/);
+  assert.match(d, /<LocationChip userId=\{userId\} \/>/);
+  const css = readFileSync("src/real-css/core-styles.css", "utf8");
+  assert.match(css, /body:has\(\.app-shell\) \.theme-switcher:not\(\.lang-switcher\):not\(\.theme-inline\) \{ display: none; \}/);
+  assert.match(css, /body\.menu-open \.theme-switcher\.lang-switcher, body\.menu-open \.location-chip/);
+});

@@ -14,7 +14,9 @@ const themes: { id: Theme; label: string; note: string; swatches: string[] }[] =
   { id: "violet", label: "Violet", note: "Mavi-mor gradyan", swatches: ["#2a6fa8", "#5b4fc4", "#5eead4"] },
 ];
 
-export function ThemeSwitcher() {
+// inline: telefonda menünün (sidebar) içinde gösterilir; sağ üstteki sabit tema
+// düğmesinin yeri konum kutusuna verildi (Tuncer, 07.12).
+export function ThemeSwitcher({ inline = false }: { inline?: boolean }) {
   const [theme, setTheme] = useState<Theme>("glass");
   const menuRef = useDismissDetails();
 
@@ -35,7 +37,7 @@ export function ThemeSwitcher() {
   const current = themes.find((item) => item.id === theme) ?? themes[0]!;
 
   return (
-    <details className="theme-switcher" ref={menuRef}>
+    <details className={inline ? "theme-switcher theme-inline" : "theme-switcher"} ref={menuRef}>
       <summary className="theme-trigger">
         <Palette size={16} />
         <span>Tema</span>

@@ -14,6 +14,8 @@ import { NavSearch } from "../components/NavSearch";
 import { NotificationsBell } from "../components/NotificationsBell";
 import { DistrictSearch } from "../components/DistrictSearch";
 import { LocationBadge } from "../components/LocationBadge";
+import { LocationChip } from "../components/LocationChip";
+import { ThemeSwitcher } from "../components/ThemeSwitcher";
 import { supabase } from "../lib/supabase";
 import { isMissingColumn } from "../lib/smartPlanData";
 import { askAi } from "../lib/ai";
@@ -150,6 +152,11 @@ export function Dashboard({ userId, email }: { userId: string; email: string }) 
   useEffect(() => {
     if (sidebarWasOpen.current && !sidebarOpen) menuBtnRef.current?.focus();
     sidebarWasOpen.current = sidebarOpen;
+  }, [sidebarOpen]);
+  // Menü açıkken sabit dil/konum düğmeleri menünün üstünde kalmasın.
+  useEffect(() => {
+    document.body.classList.toggle("menu-open", sidebarOpen);
+    return () => document.body.classList.remove("menu-open");
   }, [sidebarOpen]);
   useEffect(() => {
     if (!SHOT_MODE) return;
@@ -303,6 +310,7 @@ export function Dashboard({ userId, email }: { userId: string; email: string }) 
           </div>
         )}
         <div className="sidebar-bottom">
+          <ThemeSwitcher inline />
           <p style={{ fontSize: 10, color: "var(--space-muted, #7893ad)", padding: "0 12px 8px" }}>
             {tt({ tr: "İpucu: Menü öğelerini sürükleyerek sırasını değiştirebilirsin — tercihin hesabına kaydedilir.", en: "Tip: drag menu items to reorder them — your preference is saved to your account." })}
           </p>
@@ -371,6 +379,7 @@ export function Dashboard({ userId, email }: { userId: string; email: string }) 
             <LocationBadge userId={userId} />
           </div>
         </header>
+        <LocationChip userId={userId} />
 
         {view === "flow" && (
           <>
