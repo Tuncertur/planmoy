@@ -144,6 +144,13 @@ export function Dashboard({ userId, email }: { userId: string; email: string }) 
   const [mode, setMode] = useState<Mode>("personal");
   const [view, setView] = useState<ViewId>("flow");
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  // Menü kapanınca odak sabit menü düğmesine döner (VoiceOver/klavye kullanıcısı yerini kaybetmesin).
+  const menuBtnRef = useRef<HTMLButtonElement>(null);
+  const sidebarWasOpen = useRef(false);
+  useEffect(() => {
+    if (sidebarWasOpen.current && !sidebarOpen) menuBtnRef.current?.focus();
+    sidebarWasOpen.current = sidebarOpen;
+  }, [sidebarOpen]);
   useEffect(() => {
     if (!SHOT_MODE) return;
     let i = 0;
@@ -317,6 +324,7 @@ export function Dashboard({ userId, email }: { userId: string; email: string }) 
       {!sidebarOpen &&
         createPortal(
           <button
+            ref={menuBtnRef}
             className="floating-menu-btn"
             onClick={() => setSidebarOpen(true)}
             aria-label={tt({ tr: "Menüyü aç", en: "Open menu" })}

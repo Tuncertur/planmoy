@@ -88,7 +88,7 @@ test("menü düğmesi: kaynakta body'ye portal, fixed + safe-area, menü açıkk
   // Not: bu test kaynak metnini denetler; kaydırma sırasında görünürlük iPhone 13
   // emülasyonu (Playwright) ekran görüntüleriyle doğrulandı, gerçek cihaz testi ayrı.
   const d = readFileSync("src/screens/Dashboard.tsx", "utf8");
-  const m = d.match(/\{!sidebarOpen &&\s*createPortal\(\s*<button\s+className="floating-menu-btn"([\s\S]*?)<\/button>,\s*document\.body\s*\)\}/);
+  const m = d.match(/\{!sidebarOpen &&\s*createPortal\(\s*<button\s+ref=\{menuBtnRef\}\s+className="floating-menu-btn"([\s\S]*?)<\/button>,\s*document\.body\s*\)\}/);
   assert.ok(m, "düğme yalnız menü kapalıyken, document.body'ye portal ile çizilmeli");
   assert.match(m[1], /onClick=\{\(\) => setSidebarOpen\(true\)\}/);
   assert.match(m[1], /aria-label=\{tt\(\{ tr: "Menüyü aç"/);
@@ -104,4 +104,8 @@ test("menü düğmesi: kaynakta body'ye portal, fixed + safe-area, menü açıkk
   const w = Number(block.match(/width: (\d+)px/)?.[1]);
   const h = Number(block.match(/height: (\d+)px/)?.[1]);
   assert.ok(w >= 44 && h >= 44, "Apple önerisi: en az 44x44 dokunma alanı");
+});
+test("menü düğmesi: menü kapanınca odak düğmeye döner", () => {
+  const d = readFileSync("src/screens/Dashboard.tsx", "utf8");
+  assert.match(d, /if \(sidebarWasOpen\.current && !sidebarOpen\) menuBtnRef\.current\?\.focus\(\);/);
 });
