@@ -6,7 +6,7 @@ import { getNearbyPlaces, isWeekendWindow, type NearbyPlace } from "../lib/disco
 import { useLocationSource } from "../lib/useLocationSource";
 import { usePlan } from "../lib/usePlan";
 import { PlacePhotos } from "../components/PlacePhotos";
-import { tt } from "../lib/i18n";
+import { getActiveLang, tt } from "../lib/i18n";
 
 const categories = [
   "restaurant",
@@ -65,8 +65,8 @@ export function DiscoverScreen({ userId }: { userId: string }) {
     setStatus("loading");
     const result = await getNearbyPlaces(
       location.activeSource === "manual"
-        ? { address: location.savedManualAddress, category: cat, languageCode: "tr" }
-        : { latitude: location.latitude!, longitude: location.longitude!, category: cat, languageCode: "tr" }
+        ? { address: location.savedManualAddress, category: cat, languageCode: getActiveLang() }
+        : { latitude: location.latitude!, longitude: location.longitude!, category: cat, languageCode: getActiveLang() }
     );
     if (!result.ok) {
       setStatus(result.reason === "missing-key" ? "missing-key" : "provider-error");

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "./supabase";
 import type { LocationSource } from "./useLocationSource";
+import { getActiveLang } from "./i18n";
 
 // Oteller, Restoranlar ve Gezilecek Yerler ekranlarının ortak veri
 // kaynağı. Kullanıcının isteğiyle: TEK sorguda üçü birden çekilir,
@@ -52,8 +53,8 @@ export async function refreshTravelData(location: LocationSource) {
   if (location.activeSource === "none") return;
   const body =
     location.activeSource === "manual"
-      ? { address: location.savedManualAddress, categories: ["hotel", "restaurant", "places"], languageCode: "tr" }
-      : { latitude: location.latitude, longitude: location.longitude, categories: ["hotel", "restaurant", "places"], languageCode: "tr" };
+      ? { address: location.savedManualAddress, categories: ["hotel", "restaurant", "places"], languageCode: getActiveLang() }
+      : { latitude: location.latitude, longitude: location.longitude, categories: ["hotel", "restaurant", "places"], languageCode: getActiveLang() };
   const { data, error } = await supabase.functions.invoke("discover", { body });
   if (error || !data?.ok) return { ok: false as const, reason: data?.reason ?? "provider-error" };
   memoryCache = { groups: data.groups, at: Date.now(), capReached: !!data.capReached, capReason: data.capReason };
@@ -66,7 +67,7 @@ export async function refreshTravelData(location: LocationSource) {
 export async function refreshTravelDataForAddress(address: string) {
   if (!address.trim()) return;
   const { data, error } = await supabase.functions.invoke("discover", {
-    body: { address, categories: ["hotel", "restaurant", "places"], languageCode: "tr" },
+    body: { address, categories: ["hotel", "restaurant", "places"], languageCode: getActiveLang() },
   });
   if (error || !data?.ok) return { ok: false as const, reason: data?.reason ?? "provider-error" };
   memoryCache = { groups: data.groups, at: Date.now(), capReached: !!data.capReached, capReason: data.capReason };

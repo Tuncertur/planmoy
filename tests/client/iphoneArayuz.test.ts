@@ -1,0 +1,45 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { pickInitialLang } from "../../src/lib/langPref.ts";
+import { isHiddenByKeyboard } from "../../src/lib/keyboardFocus.ts";
+
+// iPhone arayüz düzeltmeleri (Y-G6, 07.12.2026)
+const LANGS = ["tr", "en", "de", "fr", "es", "ar", "ru", "zh"] as const;
+
+test("dil: kayıtlı seçim cihaz dilinden önce gelir", () => {
+  assert.equal(pickInitialLang(LANGS, "de", ["ru-RU"]), "de");
+});
+test("dil: kayıt yoksa iPhone dili Rusça ise arayüz Rusça açılır", () => {
+  assert.equal(pickInitialLang(LANGS, null, ["ru-RU", "en-US"]), "ru");
+  assert.equal(pickInitialLang(LANGS, null, ["zh-Hans-CN"]), "zh");
+});
+test("dil: desteklenmeyen kayıt ve cihaz dili Türkçe'ye düşer", () => {
+  assert.equal(pickInitialLang(LANGS, "xx", ["ja-JP", ""]), "tr");
+  assert.equal(pickInitialLang(LANGS, null, []), "tr");
+});
+test("klavye: görünür bölgenin altında kalan alan gizli sayılır", () => {
+  assert.equal(isHiddenByKeyboard({ top: 500, bottom: 540 }, 400), true);
+  assert.equal(isHiddenByKeyboard({ top: 100, bottom: 140 }, 400), false);
+  assert.equal(isHiddenByKeyboard({ top: -20, bottom: 20 }, 400), true);
+});
+test("asistan ayrı sayfa: sabit açılır pencere ve FAB artık kullanılmıyor", () => {
+  const dash = readFileSync("src/screens/Dashboard.tsx", "utf8");
+  assert.ok(!dash.includes("AssistantFab"), "Dashboard eski açılır pencereyi kullanmamalı");
+  assert.match(dash, /view === "assistant"/);
+  const panel = readFileSync("src/components/AssistantPanel.tsx", "utf8");
+  assert.ok(!panel.includes("assistant-popover\""), "panel sabit pencere sınıfı kullanmamalı");
+  assert.match(panel, /onClick=\{onClose\}/);
+});
+test("mekân listeleri sabit 'tr' dil kodu ve ₺ fiyat işareti kullanmıyor", () => {
+  for (const f of ["src/lib/useTravelData.ts", "src/screens/DiscoverScreen.tsx", "src/screens/TravelPlacesScreen.tsx"]) {
+    const s = readFileSync(f, "utf8");
+    assert.ok(!/languageCode:\s*"tr"/.test(s), `${f}: sabit tr dil kodu`);
+  }
+  assert.ok(!readFileSync("src/screens/TravelPlacesScreen.tsx", "utf8").includes("\"₺"), "fiyat düzeyi ₺ ile gösterilmemeli");
+});
+test("şehir araması: öneri gelmezse yazılan şehir seçilebilir", () => {
+  const s = readFileSync("src/components/DistrictSearch.tsx", "utf8");
+  assert.match(s, /choose\(typed\)/);
+  assert.match(s, /capReached/);
+});

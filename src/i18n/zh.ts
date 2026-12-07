@@ -675,6 +675,16 @@ const t: Record<string, string> = {
  "200 AI queries / month": "每月 200 次 AI 查询",
  "500 AI queries / month": "每月 500 次 AI 查询",
  "Everything in Solo": "包含 Solo 的全部功能",
- "Medication reminders (feature removed): records entered earlier are no longer used or shown; they are kept only until they are deleted and are deleted together with your account": "用药提醒（功能已移除）：之前输入的记录不再使用或显示；仅保存至删除为止，并会随你的账户一同删除"
+ "Medication reminders (feature removed): records entered earlier are no longer used or shown; they are kept only until they are deleted and are deleted together with your account": "用药提醒（功能已移除）：之前输入的记录不再使用或显示；仅保存至删除为止，并会随你的账户一同删除",
+  "Use “{x}” as location": "使用“{x}”作为位置",
+  "Looking for suggestions…": "正在查找建议…",
+  "City suggestions aren't available right now; you can pick the city you typed above.": "城市建议暂时不可用；你可以在上方选择你输入的城市。",
+  "Suggestions couldn't be loaded; you can pick the city you typed above.": "无法加载建议；你可以在上方选择你输入的城市。",
+  "Close menu": "关闭菜单",
+  "Free": "免费",
+  "Inexpensive": "实惠",
+  "Moderately priced": "价格适中",
+  "Expensive": "较贵",
+  "Very expensive": "很贵"
 };
 export default t;

@@ -675,6 +675,16 @@ const t: Record<string, string> = {
  "200 AI queries / month": "200 consultas de IA / mes",
  "500 AI queries / month": "500 consultas de IA / mes",
  "Everything in Solo": "Todo lo de Solo",
- "Medication reminders (feature removed): records entered earlier are no longer used or shown; they are kept only until they are deleted and are deleted together with your account": "Recordatorios de medicamentos (función eliminada): los registros introducidos antes ya no se usan ni se muestran; solo se conservan hasta su eliminación y se eliminan junto con tu cuenta"
+ "Medication reminders (feature removed): records entered earlier are no longer used or shown; they are kept only until they are deleted and are deleted together with your account": "Recordatorios de medicamentos (función eliminada): los registros introducidos antes ya no se usan ni se muestran; solo se conservan hasta su eliminación y se eliminan junto con tu cuenta",
+  "Use “{x}” as location": "Usar «{x}» como ubicación",
+  "Looking for suggestions…": "Buscando sugerencias…",
+  "City suggestions aren't available right now; you can pick the city you typed above.": "Las sugerencias de ciudades no están disponibles ahora; puedes elegir arriba la ciudad que escribiste.",
+  "Suggestions couldn't be loaded; you can pick the city you typed above.": "No se pudieron cargar las sugerencias; puedes elegir arriba la ciudad que escribiste.",
+  "Close menu": "Cerrar menú",
+  "Free": "Gratis",
+  "Inexpensive": "Económico",
+  "Moderately priced": "Precio medio",
+  "Expensive": "Caro",
+  "Very expensive": "Muy caro"
 };
 export default t;

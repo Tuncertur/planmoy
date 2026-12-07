@@ -6,7 +6,7 @@ import {
   ArrowUpRight, CalendarDays, Check, ChevronRight, ChevronLeft, Menu, Compass, FileText,
   HeartPulse, LayoutDashboard, ListChecks, Plus, Scissors, Settings2,
   Sparkles, Users, WandSparkles, Dumbbell, Brain, StickyNote, MapPin,
-  Lightbulb, Flame, Layers3, UserCog, Plane, Building2, Utensils, Music, UserRound, Phone,
+  Lightbulb, Flame, Layers3, UserCog, Plane, Building2, Utensils, Music, UserRound, Phone, X,
 } from "lucide-react";
 import { tt, type Dict } from "../lib/i18n";
 import { NavSearch } from "../components/NavSearch";
@@ -25,7 +25,7 @@ import { SportsScreen } from "./SportsScreen";
 import { SpaceScreen } from "./SpaceScreen";
 import { IntelligenceScreen } from "./IntelligenceScreen";
 import { EventsScreen } from "./EventsScreen";
-import { AssistantFab } from "../components/AssistantFab";
+import { AssistantPanel } from "../components/AssistantPanel";
 import { TodayHighlights } from "../components/TodayHighlights";
 import { AccountScreen } from "./AccountScreen";
 import { CategoriesScreen } from "./CategoriesScreen";
@@ -47,7 +47,7 @@ import {
 type Mode = "personal" | "business";
 type ViewId =
   | "flow" | "calendar" | "tasks" | "stylesync" | "discover" | "trip" | "hotels" | "restaurants" | "places-to-visit" | "personalize" | "profile-share"
-  | "sports" | "events" | "space" | "notes" | "intelligence" | "personal-tools" | "account" | "categories" | "emergency-call"
+  | "sports" | "events" | "space" | "notes" | "intelligence" | "assistant" | "personal-tools" | "account" | "categories" | "emergency-call"
   | "biz-location" | "biz-appointments" | "biz-customers" | "biz-suggestions"
   | "biz-staff" | "biz-inventory" | "biz-reports" | "biz-marketing" | "biz-settings"
   | "biz-loyalty" | "biz-competition" | "biz-performance" | "biz-supply" | "biz-pricing";
@@ -56,6 +56,7 @@ type ViewId =
 // sonra keşif/seyahat, sonra kişiselleştirme, en altta plan + hesap. "Acil Arama (112)"
 // sıralamanın dışında, kenar çubuğunun en altına sabitlenir (bkz. PINNED_NAV_ID).
 const PINNED_NAV_ID: ViewId = "emergency-call";
+const ASSISTANT_LABEL: Dict = { tr: "Yapay Zeka Asistanı", en: "AI Assistant" };
 
 // "/" ile başlayan adres aynı sekmede açılır (uygulama içi sayfa), diğerleri yeni sekmede.
 function openExternal(url: string) {
@@ -148,7 +149,6 @@ export function Dashboard({ userId, email }: { userId: string; email: string }) 
     const t = setInterval(() => { i += 1; setView(SHOT_VIEWS[i % SHOT_VIEWS.length] as ViewId); }, SHOT_INTERVAL_MS);
     return () => clearInterval(t);
   }, []);
-  const [assistantOpen, setAssistantOpen] = useState(false);
   const [viewHistory, setViewHistory] = useState<ViewId[]>(["flow"]);
   const [historyIndex, setHistoryIndex] = useState(0);
 
@@ -241,10 +241,15 @@ export function Dashboard({ userId, email }: { userId: string; email: string }) 
   return (
     <div className="app-shell overview-blue home-choice">
       <aside className={`sidebar ${sidebarOpen ? "sidebar-open" : ""}`}>
-        <a href="/" className="brand" onClick={(e) => e.preventDefault()}>
-          plan<span>moy</span>
-          <i />
-        </a>
+        <div className="sidebar-head">
+          <a href="/" className="brand" onClick={(e) => e.preventDefault()}>
+            plan<span>moy</span>
+            <i />
+          </a>
+          <button className="sidebar-close" onClick={() => setSidebarOpen(false)} aria-label={tt({ tr: "Menüyü kapat", en: "Close menu" })}>
+            <X size={18} />
+          </button>
+        </div>
         <div className="workspace">
           <span className="avatar-mark">PM</span>
           <div>
@@ -253,17 +258,16 @@ export function Dashboard({ userId, email }: { userId: string; email: string }) 
           </div>
         </div>
         <nav className="side-nav" aria-label="Ana menü">
-          <NavItem
-            item={{ id: "ai-assistant" as any, icon: <Flame size={17} />, label: { tr: "Yapay Zeka", en: "AI Assistant" } }}
-            active={assistantOpen}
-            onClick={() => {
-              setAssistantOpen((v) => !v);
-              setSidebarOpen(false);
-            }}
-            onDragStart={() => {}}
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={() => {}}
-          />
+          {mode === "personal" && (
+            <NavItem
+              item={{ id: "assistant", icon: <Flame size={17} />, label: ASSISTANT_LABEL }}
+              active={view === "assistant"}
+              onClick={() => navigateTo("assistant")}
+              onDragStart={() => {}}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={() => {}}
+            />
+          )}
           {orderedNavItems.map((item) => (
             <NavItem
               key={item.id}
@@ -304,6 +308,9 @@ export function Dashboard({ userId, email }: { userId: string; email: string }) 
         </div>
       </aside>
 
+      {sidebarOpen && (
+        <button className="sidebar-backdrop" onClick={() => setSidebarOpen(false)} aria-label={tt({ tr: "Menüyü kapat", en: "Close menu" })} />
+      )}
       <main className="main-canvas">
         <header className="topbar">
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -332,7 +339,7 @@ export function Dashboard({ userId, email }: { userId: string; email: string }) 
             </button>
             <div>
               <p className="eyebrow">Planmoy</p>
-              <h1>{tt(currentNavItems.find((n) => n.id === view)?.label ?? { tr: "Genel bakış", en: "Overview" })}</h1>
+              <h1>{tt(view === "assistant" ? ASSISTANT_LABEL : currentNavItems.find((n) => n.id === view)?.label ?? { tr: "Genel bakış", en: "Overview" })}</h1>
             </div>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
@@ -425,6 +432,11 @@ export function Dashboard({ userId, email }: { userId: string; email: string }) 
         {view === "sports" && <PanelWrap><SportsScreen /></PanelWrap>}
         {view === "space" && <PanelWrap><SpaceScreen userId={userId} /></PanelWrap>}
         {view === "intelligence" && <PanelWrap><IntelligenceScreen userId={userId} /></PanelWrap>}
+        {view === "assistant" && (
+          <PanelWrap>
+            <AssistantPanel go={(id) => navigateTo(id as ViewId)} onClose={() => (historyIndex > 0 ? goBack() : navigateTo("flow"))} />
+          </PanelWrap>
+        )}
         {view === "events" && <PanelWrap><EventsScreen userId={userId} /></PanelWrap>}
         {view === "account" && <PanelWrap><AccountScreen email={email} /></PanelWrap>}
         {view === "categories" && <PanelWrap><CategoriesScreen /></PanelWrap>}
@@ -444,7 +456,7 @@ export function Dashboard({ userId, email }: { userId: string; email: string }) 
         {view === "biz-pricing" && <PanelWrap><PricingPanel /></PanelWrap>}
         {![
           "flow", "tasks", "notes", "discover", "stylesync",
-          "calendar", "sports", "space", "intelligence", "events", "account", "categories", "trip", "hotels", "restaurants", "places-to-visit", "personalize", "profile-share",
+          "calendar", "sports", "space", "intelligence", "assistant", "events", "account", "categories", "trip", "hotels", "restaurants", "places-to-visit", "personalize", "profile-share",
           "emergency-call",
           "biz-location", "biz-appointments", "biz-customers", "biz-suggestions",
           "biz-staff", "biz-inventory", "biz-reports", "biz-marketing", "biz-settings",
@@ -463,7 +475,6 @@ export function Dashboard({ userId, email }: { userId: string; email: string }) 
           <span>{tt({ tr: "Kişisel hayat ve işletme akışı, tek noktada.", en: "One clear flow for life and business." })}</span>
         </footer>
       </main>
-      <AssistantFab isBusiness={mode === "business"} go={(id) => setView(id as ViewId)} open={assistantOpen} onOpenChange={setAssistantOpen} />
     </div>
   );
 }

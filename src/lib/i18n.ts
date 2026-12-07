@@ -31,6 +31,8 @@ import es from "../i18n/es";
 import ar from "../i18n/ar";
 import ru from "../i18n/ru";
 import zh from "../i18n/zh";
+import { safeGet, safeSet } from "./safeStorage";
+import { LANG_PREF_KEY, pickInitialLang } from "./langPref";
 
 // tr/en kaynakta yazılır; diğer 6 dilin çevirisi src/i18n/<dil>.ts içinde, İNGİLİZCE METNE göre aranır. Bulunamazsa en → tr.
 const TABLES: Partial<Record<string, Record<string, string>>> = { de, fr, es, ar, ru, zh };
@@ -40,13 +42,20 @@ export type Dict = { tr: string; en: string } & Partial<Record<Lang, string>>;
 let activeLang: Lang = "tr";
 const listeners = new Set<() => void>();
 
-export function setActiveLang(lang: Lang) {
+export function setActiveLang(lang: Lang, persist = true) {
   activeLang = lang;
+  if (persist) safeSet(LANG_PREF_KEY, lang); // seçim kalıcı: uygulama yeniden açılınca aynı dil
   if (typeof document !== "undefined") {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr"; // Arapça sağdan sola
   }
   listeners.forEach((fn) => fn());
+}
+
+/** Açılışta bir kez: kayıtlı seçim yoksa cihaz dilini (ör. ru-RU) kullanır. */
+export function initLangFromDevice() {
+  const device = typeof navigator !== "undefined" ? [...(navigator.languages ?? []), navigator.language] : [];
+  setActiveLang(pickInitialLang(SUPPORTED_LANGS, safeGet(LANG_PREF_KEY), device), false);
 }
 
 export function getActiveLang(): Lang {
