@@ -6,7 +6,8 @@ import { tt } from "../lib/i18n";
 function abbreviate(address: string): string {
   const firstWord = address.trim().split(",")[0]?.trim() ?? "";
   if (!firstWord) return "GPS";
-  return firstWord.slice(0, 3).toLocaleUpperCase("tr");
+  // iPhone düzeltmesi (07.12): "Москва" → "МОС" gibi anlaşılmaz kısaltma yerine şehir adı (uzunsa kesilir).
+  return firstWord;
 }
 
 export function LocationBadge({ userId }: { userId: string }) {
@@ -38,7 +39,7 @@ export function LocationBadge({ userId }: { userId: string }) {
     <details ref={detailsRef} className="location-badge">
       <summary className="location-badge-trigger" style={{ display: "flex", alignItems: "center", gap: 6, height: 38, padding: "0 12px" }}>
         <MapPin size={14} />
-        <span style={{ fontSize: 11, fontWeight: 800 }}>{label}</span>
+        <span style={{ fontSize: 11, fontWeight: 800, maxWidth: 140, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{label}</span>
       </summary>
       <div className="theme-menu" role="dialog" style={{ minWidth: 260 }}>
         <div className="theme-menu-head">

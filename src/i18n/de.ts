@@ -675,6 +675,19 @@ const t: Record<string, string> = {
  "200 AI queries / month": "200 KI-Abfragen / Monat",
  "500 AI queries / month": "500 KI-Abfragen / Monat",
  "Everything in Solo": "Alles aus Solo",
- "Medication reminders (feature removed): records entered earlier are no longer used or shown; they are kept only until they are deleted and are deleted together with your account": "Medikamentenerinnerungen (Funktion entfernt): früher eingegebene Einträge werden nicht mehr verwendet oder angezeigt; sie werden nur bis zu ihrer Löschung aufbewahrt und mit deinem Konto gelöscht"
+ "Medication reminders (feature removed): records entered earlier are no longer used or shown; they are kept only until they are deleted and are deleted together with your account": "Medikamentenerinnerungen (Funktion entfernt): früher eingegebene Einträge werden nicht mehr verwendet oder angezeigt; sie werden nur bis zu ihrer Löschung aufbewahrt und mit deinem Konto gelöscht",
+  "Use “{x}” as location": "„{x}“ als Standort verwenden",
+  "Looking for suggestions…": "Vorschläge werden gesucht…",
+  "City suggestions aren't available right now; you can pick the city you typed above.": "Städtevorschläge sind gerade nicht verfügbar; du kannst die eingegebene Stadt oben auswählen.",
+  "Suggestions couldn't be loaded; you can pick the city you typed above.": "Vorschläge konnten nicht geladen werden; du kannst die eingegebene Stadt oben auswählen.",
+  "Close menu": "Menü schließen",
+  "Free": "Kostenlos",
+  "Inexpensive": "Günstig",
+  "Moderately priced": "Mittlere Preislage",
+  "Expensive": "Teuer",
+  "Very expensive": "Sehr teuer",
+  "You approved it": "Du hast zugestimmt",
+  "Get a short suggestion based on what you type. The assistant doesn't read your calendar or tasks.": "Erhalte einen kurzen Vorschlag zu dem, was du eingibst. Der Assistent liest weder deinen Kalender noch deine Aufgaben.",
+  "Preparing a suggestion…": "Vorschlag wird vorbereitet…"
 };
 export default t;

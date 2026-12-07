@@ -410,10 +410,6 @@ html[data-theme="violet"] .nav-item svg { color: rgba(255,255,255,0.75) !importa
     padding: 20px 14px !important;
   }
   .sidebar.sidebar-open { transform: translateX(0) !important; }
-  .sidebar.sidebar-open::after {
-    content: ""; position: fixed; inset: 0 0 0 78vw;
-    background: rgba(10,10,20,0.45); z-index: -1;
-  }
   /* Menü açıkken, genişletilmiş halde ikon+isim yan yana (masaüstü gibi) */
   .sidebar .brand { font-size: inherit !important; padding: 0 8px !important; }
   .sidebar .brand span, .sidebar .brand i, .sidebar .workspace div, .sidebar .workspace > svg, .sidebar .side-caption, .sidebar .fire-note span { display: revert !important; }
@@ -431,3 +427,39 @@ html[data-theme="violet"] .nav-item svg { color: rgba(255,255,255,0.75) !importa
 /* 2026-10-15: dil + tema sabit düğmeleri üst çubuğun sağında ayrılmış alana oturur (arama/şehir kutusunun üstüne binmesin). */
 @media (min-width: 681px) { .main-canvas .topbar { padding-right: 250px; } }
 @media (max-width: 680px) { .main-canvas .topbar > div:first-child { padding-right: 96px; box-sizing: border-box; } }
+
+/* ================================================================
+   iPhone düzeltmeleri (Y-G6, 07.12.2026)
+   1) Yapay zeka asistanı ayrı sayfa: eski sabit pencere `.overview-blue > *`
+      kuralıyla akışa giriyor, sayfayı sıkıştırıyor, kapatma düğmesi ekran
+      dışında kalıyordu. Artık sayfa içi kart; kapatma düğmesi hep görünür.
+   2) Mobil menü: dokunulabilir arka perde + kapatma düğmesi + çentik payı.
+   3) Klavye: iOS 16px altı yazı alanında sayfayı büyütür ve klavye metni
+      örter; mobilde alanlar 16px, odaklanan alan görünür bölgeye kaydırılır.
+   ================================================================ */
+.assistant-page { width: 100%; max-width: 640px; padding: 20px; border: 1px solid #eac58a; border-radius: 14px; background: #fffaf0; color: #30231f; box-sizing: border-box; }
+.assistant-page h2 { margin: 8px 0 0; font-size: 25px; line-height: 1.05; letter-spacing: -.07em; color: #30231f; }
+.assistant-page h2 em { color: #d9471b; font-style: normal; }
+.assistant-page .assistant-close { flex: 0 0 auto; width: 40px; height: 40px; }
+.assistant-page .assistant-results button { display: flex; align-items: center; justify-content: space-between; min-height: 40px; padding: 0 10px; border: 1px solid #ead9be; border-radius: 8px; background: #fff; color: #30231f; font: inherit; font-size: 13px; cursor: pointer; }
+.assistant-page .assistant-links button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 3px; min-height: 40px; border: 0; border-top: 1px solid #ead9be; background: transparent; color: #896e5c; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
+.assistant-page .assistant-copy, .assistant-page .assistant-empty p, .assistant-page .assistant-suggestion p { font-size: 13px; }
+.sidebar-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sidebar-close, .sidebar-backdrop { display: none; }
+@media (max-width: 900px) {
+  .sidebar { padding-top: calc(env(safe-area-inset-top, 0px) + 16px) !important; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 16px) !important; overflow-y: auto; overscroll-behavior: contain; }
+  .sidebar-close { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid rgba(255,255,255,.25); border-radius: 10px; background: rgba(255,255,255,.08); color: #fff; cursor: pointer; }
+  .sidebar-backdrop { display: block; position: fixed; inset: 0; z-index: 199; border: 0; padding: 0; background: rgba(10,10,20,.45); cursor: pointer; }
+  input, textarea, select { font-size: 16px !important; }
+  html { scroll-padding-top: calc(env(safe-area-inset-top, 0px) + 80px); scroll-padding-bottom: 120px; }
+}
+.place-list-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+@media (max-width: 560px) { .place-list-head { flex-direction: column; } }
+/* Asistan sayfası açık zeminli kart: koyu temaların beyaz yazı kuralları burada okunmaz hale getiriyordu. */
+html .app-shell .assistant-page h2 { color: #30231f !important; }
+html .app-shell .assistant-page h2 em { color: #d9471b !important; }
+html .app-shell .assistant-page p, html .app-shell .assistant-page .assistant-copy { color: #6b5a50 !important; }
+html .app-shell .assistant-page .assistant-suggestion p { color: #593626 !important; }
+html .app-shell .assistant-page input { color: #173e6c !important; background: transparent !important; border: 0 !important; box-shadow: none !important; }
+html .app-shell .assistant-page input::placeholder { color: #7f97ad !important; }
+html .app-shell .assistant-page .assistant-kicker { color: #b15b19 !important; }

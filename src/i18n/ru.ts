@@ -675,6 +675,19 @@ const t: Record<string, string> = {
  "200 AI queries / month": "200 запросов ИИ / мес",
  "500 AI queries / month": "500 запросов ИИ / мес",
  "Everything in Solo": "Всё из тарифа Solo",
- "Medication reminders (feature removed): records entered earlier are no longer used or shown; they are kept only until they are deleted and are deleted together with your account": "Напоминания о лекарствах (функция удалена): ранее введённые записи больше не используются и не отображаются; они хранятся только до удаления и удаляются вместе с вашим аккаунтом"
+ "Medication reminders (feature removed): records entered earlier are no longer used or shown; they are kept only until they are deleted and are deleted together with your account": "Напоминания о лекарствах (функция удалена): ранее введённые записи больше не используются и не отображаются; они хранятся только до удаления и удаляются вместе с вашим аккаунтом",
+  "Use “{x}” as location": "Использовать «{x}» как местоположение",
+  "Looking for suggestions…": "Ищем подсказки…",
+  "City suggestions aren't available right now; you can pick the city you typed above.": "Подсказки городов сейчас недоступны; вы можете выбрать введённый город выше.",
+  "Suggestions couldn't be loaded; you can pick the city you typed above.": "Не удалось загрузить подсказки; вы можете выбрать введённый город выше.",
+  "Close menu": "Закрыть меню",
+  "Free": "Бесплатно",
+  "Inexpensive": "Недорого",
+  "Moderately priced": "Средние цены",
+  "Expensive": "Дорого",
+  "Very expensive": "Очень дорого",
+  "You approved it": "Вы одобрили",
+  "Get a short suggestion based on what you type. The assistant doesn't read your calendar or tasks.": "Получите короткий совет по тому, что вы ввели. Ассистент не читает ваш календарь и задачи.",
+  "Preparing a suggestion…": "Готовим совет…"
 };
 export default t;

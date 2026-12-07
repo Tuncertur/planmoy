@@ -1,0 +1,86 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { pickInitialLang } from "../../src/lib/langPref.ts";
+import { isHiddenByKeyboard } from "../../src/lib/keyboardFocus.ts";
+
+// iPhone arayüz düzeltmeleri (Y-G6, 07.12.2026)
+const LANGS = ["tr", "en", "de", "fr", "es", "ar", "ru", "zh"] as const;
+
+test("dil: kayıtlı seçim cihaz dilinden önce gelir", () => {
+  assert.equal(pickInitialLang(LANGS, "de", ["ru-RU"]), "de");
+});
+test("dil: kayıt yoksa iPhone dili Rusça ise arayüz Rusça açılır", () => {
+  assert.equal(pickInitialLang(LANGS, null, ["ru-RU", "en-US"]), "ru");
+  assert.equal(pickInitialLang(LANGS, null, ["zh-Hans-CN"]), "zh");
+});
+test("dil: desteklenmeyen kayıt ve cihaz dili Türkçe'ye düşer", () => {
+  assert.equal(pickInitialLang(LANGS, "xx", ["ja-JP", ""]), "tr");
+  assert.equal(pickInitialLang(LANGS, null, []), "tr");
+});
+test("klavye: görünür bölgenin altında kalan alan gizli sayılır", () => {
+  assert.equal(isHiddenByKeyboard({ top: 500, bottom: 540 }, 400), true);
+  assert.equal(isHiddenByKeyboard({ top: 100, bottom: 140 }, 400), false);
+  assert.equal(isHiddenByKeyboard({ top: -20, bottom: 20 }, 400), true);
+});
+test("asistan ayrı sayfa: sabit açılır pencere ve FAB artık kullanılmıyor", () => {
+  const dash = readFileSync("src/screens/Dashboard.tsx", "utf8");
+  assert.ok(!dash.includes("AssistantFab"), "Dashboard eski açılır pencereyi kullanmamalı");
+  assert.match(dash, /view === "assistant"/);
+  const panel = readFileSync("src/components/AssistantPanel.tsx", "utf8");
+  assert.ok(!panel.includes("assistant-popover\""), "panel sabit pencere sınıfı kullanmamalı");
+  assert.match(panel, /onClick=\{onClose\}/);
+});
+test("mekân listeleri sabit 'tr' dil kodu ve ₺ fiyat işareti kullanmıyor", () => {
+  for (const f of ["src/lib/useTravelData.ts", "src/screens/DiscoverScreen.tsx", "src/screens/TravelPlacesScreen.tsx"]) {
+    const s = readFileSync(f, "utf8");
+    assert.ok(!/languageCode:\s*"tr"/.test(s), `${f}: sabit tr dil kodu`);
+  }
+  assert.ok(!readFileSync("src/screens/TravelPlacesScreen.tsx", "utf8").includes("\"₺"), "fiyat düzeyi ₺ ile gösterilmemeli");
+});
+test("şehir araması: öneri gelmezse yazılan şehir seçilebilir", () => {
+  const s = readFileSync("src/components/DistrictSearch.tsx", "utf8");
+  assert.match(s, /choose\(typed\)/);
+  assert.match(s, /capReached/);
+});
+test("denetçi #49: yeni sorguda eski şehir önerileri temizlenir", () => {
+  const s = readFileSync("src/components/DistrictSearch.tsx", "utf8");
+  const i = s.indexOf('setStatus("loading")');
+  assert.ok(i > 0 && s.lastIndexOf("setResults([])", i) > s.lastIndexOf("let cancelled", i), "loading öncesi sonuçlar temizlenmeli");
+});
+test("denetçi #49: asistan bir kez açılınca bağlı kalır (durum kaybolmaz)", () => {
+  const dash = readFileSync("src/screens/Dashboard.tsx", "utf8");
+  assert.match(dash, /assistantMounted && \(/);
+  assert.match(dash, /hidden=\{view !== "assistant"/);
+});
+test("denetçi #49: şehir önerileri klavyeyle de seçilebilir (onClick), mousedown yalnız odağı korur", () => {
+  const s = readFileSync("src/components/DistrictSearch.tsx", "utf8");
+  assert.ok(!/onMouseDown=\{\(\) => choose/.test(s), "seçim yalnız mousedown'a bağlı olmamalı");
+  assert.match(s, /onClick=\{\(\) => choose\(typed\)\}/);
+  assert.match(s, /onClick=\{\(\) => choose\(r\.text\)\}/);
+});
+test("denetçi #49: asistan onayı kaydedilmiş gibi 'Akışa eklendi' demez", () => {
+  assert.ok(!readFileSync("src/components/AssistantPanel.tsx", "utf8").includes("Added to flow"));
+});
+test("denetçi #49: yeni öneri istenince önceki onay sıfırlanır", () => {
+  const s = readFileSync("src/components/AssistantPanel.tsx", "utf8");
+  const i = s.indexOf("async function ask()");
+  assert.ok(i > 0 && s.indexOf("setAccepted(false)", i) > i && s.indexOf("setAccepted(false)", i) < s.indexOf("findBlockedTerm(query)", i));
+});
+test("denetçi #49: onay düğmesi yalnız gerçek öneride, bozuk şehir önerileri süzülür", () => {
+  const a = readFileSync("src/components/AssistantPanel.tsx", "utf8");
+  assert.match(a, /suggestion && isRealSuggestion &&/);
+  assert.match(a, /setIsRealSuggestion\(result\.ok\)/);
+  const d = readFileSync("src/components/DistrictSearch.tsx", "utf8");
+  assert.match(d, /typeof \(x as \{ text\?: unknown \}\)\.text === "string"/);
+});
+test("denetçi #49: asistan takvim/görev okuduğunu iddia etmez", () => {
+  const a = readFileSync("src/components/AssistantPanel.tsx", "utf8");
+  assert.ok(!a.includes("Reading your flow") && !a.includes("weighing your calendar"));
+});
+test("denetçi #49: klavye hesabı görünür bölgenin kaymasını (offsetTop) hesaba katar", () => {
+  // görünür bölge 300px aşağı kaymış, 400px yüksek: 320–360 arası alan görünür
+  assert.equal(isHiddenByKeyboard({ top: 320, bottom: 360 }, 400, 12, 300), false);
+  assert.equal(isHiddenByKeyboard({ top: 100, bottom: 140 }, 400, 12, 300), true);
+  assert.equal(isHiddenByKeyboard({ top: 690, bottom: 730 }, 400, 12, 300), true);
+});

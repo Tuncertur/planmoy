@@ -7,7 +7,7 @@ import { PlacePhotos } from "../components/PlacePhotos";
 import { useTravelData, type TravelPlace } from "../lib/useTravelData";
 import { supabase } from "../lib/supabase";
 import { safeHttpUrl } from "../lib/safeUrl";
-import { getActiveLang, tt, ttf } from "../lib/i18n";
+import { getActiveLang, tt, ttf, type Dict } from "../lib/i18n";
 
 const PRICE_RANK: Record<string, number> = {
   PRICE_LEVEL_FREE: 0,
@@ -16,12 +16,14 @@ const PRICE_RANK: Record<string, number> = {
   PRICE_LEVEL_EXPENSIVE: 3,
   PRICE_LEVEL_VERY_EXPENSIVE: 4,
 };
-const PRICE_LABEL: Record<string, string> = {
-  PRICE_LEVEL_FREE: "Ücretsiz",
-  PRICE_LEVEL_INEXPENSIVE: "₺",
-  PRICE_LEVEL_MODERATE: "₺₺",
-  PRICE_LEVEL_EXPENSIVE: "₺₺₺",
-  PRICE_LEVEL_VERY_EXPENSIVE: "₺₺₺₺",
+// Fiyat düzeyi para birimi değil, göreli seviyedir (Google). Lira işareti Moskova'da yanlış
+// görünüyordu; dile göre kelimeyle gösterilir.
+const PRICE_LABEL: Record<string, Dict> = {
+  PRICE_LEVEL_FREE: { tr: "Ücretsiz", en: "Free" },
+  PRICE_LEVEL_INEXPENSIVE: { tr: "Uygun fiyatlı", en: "Inexpensive" },
+  PRICE_LEVEL_MODERATE: { tr: "Orta fiyatlı", en: "Moderately priced" },
+  PRICE_LEVEL_EXPENSIVE: { tr: "Pahalı", en: "Expensive" },
+  PRICE_LEVEL_VERY_EXPENSIVE: { tr: "Çok pahalı", en: "Very expensive" },
 };
 
 // Kişiselleştir bölümündeki "otel" cevapları burada okunup varsayılan
@@ -61,20 +63,20 @@ export function TravelPlacesScreen({ userId, category, title }: { userId: string
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
+      <div className="place-list-head">
         <p className="max-w-xl text-sm leading-relaxed text-[var(--color-mist-300)]">
           {tt({
             tr: "Bu liste Google'ın herkese açık işletme verisinden gelir ve uygulama açıldığında ya da yeni bir tatil planı oluşturduğunda otomatik yenilenir.",
             en: "This list comes from Google's public business data and refreshes automatically when the app opens or you create a new trip plan.",
           })}
         </p>
-        <button onClick={refresh} className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs" disabled={status === "loading"}>
+        <button onClick={refresh} className="flex shrink-0 items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs" disabled={status === "loading"}>
           <RefreshCw size={13} className={status === "loading" ? "animate-spin" : ""} /> {tt({ tr: "Yenile", en: "Refresh" })}
         </button>
       </div>
 
       {category === "hotel" && places.length > 0 && (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button
             onClick={() => setSortBy("rating")}
             className={`rounded-xl px-3 py-1.5 text-xs ${sortBy === "rating" ? "bg-[var(--color-cyan-400)] text-[var(--color-space-950)]" : "border border-white/10 bg-white/5"}`}
@@ -124,9 +126,9 @@ export function TravelPlacesScreen({ userId, category, title }: { userId: string
         {sorted.map((place: TravelPlace) => (
           <article key={place.id} className="orbit-card overflow-hidden p-4">
             <PlacePhotos photos={place.photos} alt={place.name} />
-            <h3 className="font-medium">{place.name}</h3>
+            <h3 className="font-medium [overflow-wrap:anywhere]">{place.name}</h3>
             <p className="mt-1 flex items-start gap-1.5 text-xs text-[var(--color-mist-500)]">
-              <MapPin size={12} className="mt-0.5 shrink-0" /> {place.address}
+              <MapPin size={12} className="mt-0.5 shrink-0" /> <span className="min-w-0 [overflow-wrap:anywhere]">{place.address}</span>
             </p>
             {place.phone && (
               <p className="mt-1 flex items-center gap-1.5 text-xs text-[var(--color-mist-500)]">
@@ -139,7 +141,7 @@ export function TravelPlacesScreen({ userId, category, title }: { userId: string
                   <Star size={12} fill="currentColor" /> {place.rating.toFixed(1)} ({place.userRatingCount ?? 0})
                 </span>
               )}
-              {place.priceLevel && PRICE_LABEL[place.priceLevel] && <span>{PRICE_LABEL[place.priceLevel]}</span>}
+              {place.priceLevel && PRICE_LABEL[place.priceLevel] && <span>{tt(PRICE_LABEL[place.priceLevel])}</span>}
             </div>
             <div className="mt-2 flex flex-wrap gap-3">
               {safeHttpUrl(place.mapsUrl) && (

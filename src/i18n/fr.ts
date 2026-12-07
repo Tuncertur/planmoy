@@ -675,6 +675,19 @@ const t: Record<string, string> = {
  "200 AI queries / month": "200 requêtes IA / mois",
  "500 AI queries / month": "500 requêtes IA / mois",
  "Everything in Solo": "Tout ce qui est inclus dans Solo",
- "Medication reminders (feature removed): records entered earlier are no longer used or shown; they are kept only until they are deleted and are deleted together with your account": "Rappels de médicaments (fonction supprimée) : les données saisies auparavant ne sont plus utilisées ni affichées ; elles sont conservées uniquement jusqu'à leur suppression et sont supprimées avec ton compte"
+ "Medication reminders (feature removed): records entered earlier are no longer used or shown; they are kept only until they are deleted and are deleted together with your account": "Rappels de médicaments (fonction supprimée) : les données saisies auparavant ne sont plus utilisées ni affichées ; elles sont conservées uniquement jusqu'à leur suppression et sont supprimées avec ton compte",
+  "Use “{x}” as location": "Utiliser « {x} » comme lieu",
+  "Looking for suggestions…": "Recherche de suggestions…",
+  "City suggestions aren't available right now; you can pick the city you typed above.": "Les suggestions de villes ne sont pas disponibles pour le moment ; vous pouvez choisir la ville saisie ci-dessus.",
+  "Suggestions couldn't be loaded; you can pick the city you typed above.": "Impossible de charger les suggestions ; vous pouvez choisir la ville saisie ci-dessus.",
+  "Close menu": "Fermer le menu",
+  "Free": "Gratuit",
+  "Inexpensive": "Bon marché",
+  "Moderately priced": "Prix moyens",
+  "Expensive": "Cher",
+  "Very expensive": "Très cher",
+  "You approved it": "Vous l’avez approuvée",
+  "Get a short suggestion based on what you type. The assistant doesn't read your calendar or tasks.": "Obtenez une courte suggestion selon ce que vous saisissez. L’assistant ne lit ni votre calendrier ni vos tâches.",
+  "Preparing a suggestion…": "Préparation d’une suggestion…"
 };
 export default t;

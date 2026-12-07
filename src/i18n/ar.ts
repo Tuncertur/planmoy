@@ -675,6 +675,19 @@ const t: Record<string, string> = {
  "200 AI queries / month": "200 استعلام ذكاء اصطناعي / شهر",
  "500 AI queries / month": "500 استعلام ذكاء اصطناعي / شهر",
  "Everything in Solo": "كل ما في خطة Solo",
- "Medication reminders (feature removed): records entered earlier are no longer used or shown; they are kept only until they are deleted and are deleted together with your account": "تذكيرات الأدوية (تمت إزالة الميزة): لم تعد السجلات التي أدخلتها سابقًا تُستخدم أو تُعرض؛ تُحفظ فقط حتى حذفها وتُحذف مع حسابك"
+ "Medication reminders (feature removed): records entered earlier are no longer used or shown; they are kept only until they are deleted and are deleted together with your account": "تذكيرات الأدوية (تمت إزالة الميزة): لم تعد السجلات التي أدخلتها سابقًا تُستخدم أو تُعرض؛ تُحفظ فقط حتى حذفها وتُحذف مع حسابك",
+  "Use “{x}” as location": "استخدم «{x}» كموقع",
+  "Looking for suggestions…": "جارٍ البحث عن اقتراحات…",
+  "City suggestions aren't available right now; you can pick the city you typed above.": "اقتراحات المدن غير متاحة الآن؛ يمكنك اختيار المدينة التي كتبتها أعلاه.",
+  "Suggestions couldn't be loaded; you can pick the city you typed above.": "تعذّر تحميل الاقتراحات؛ يمكنك اختيار المدينة التي كتبتها أعلاه.",
+  "Close menu": "إغلاق القائمة",
+  "Free": "مجاني",
+  "Inexpensive": "رخيص",
+  "Moderately priced": "متوسط السعر",
+  "Expensive": "مرتفع السعر",
+  "Very expensive": "مرتفع السعر جدًا",
+  "You approved it": "لقد وافقت عليه",
+  "Get a short suggestion based on what you type. The assistant doesn't read your calendar or tasks.": "احصل على اقتراح قصير بناءً على ما تكتبه. لا يقرأ المساعد تقويمك أو مهامك.",
+  "Preparing a suggestion…": "جارٍ إعداد اقتراح…"
 };
 export default t;
