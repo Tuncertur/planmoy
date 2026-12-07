@@ -29,6 +29,8 @@ export function AssistantPanel({ go, onClose }: { go: (id: string) => void; onCl
   const [query, setQuery] = useState("");
   const [suggestion, setSuggestion] = useState("");
   const [accepted, setAccepted] = useState(false);
+  // Denetçi #49: yalnız gerçek öneri onaylanabilir; hata/moderasyon mesajında onay düğmesi yok.
+  const [isRealSuggestion, setIsRealSuggestion] = useState(false);
 
   const matches = useMemo(
     () =>
@@ -40,6 +42,7 @@ export function AssistantPanel({ go, onClose }: { go: (id: string) => void; onCl
 
   async function ask() {
     setAccepted(false); // denetçi #49: önceki onay yeni öneriye/mesaja taşınmasın
+    setIsRealSuggestion(false);
     if (findBlockedTerm(query)) {
       setSuggestion(moderationMessage);
       return;
@@ -51,6 +54,7 @@ export function AssistantPanel({ go, onClose }: { go: (id: string) => void; onCl
     );
     setLoading(false);
     setSuggestion(result.ok ? result.suggestion : aiErrorMessage(result.reason));
+    setIsRealSuggestion(result.ok);
   }
 
   return (
@@ -119,7 +123,7 @@ export function AssistantPanel({ go, onClose }: { go: (id: string) => void; onCl
         <button onClick={() => go("stylesync")}>{tt({ tr: "Stil", en: "Style" })} <ChevronRight size={13} /></button>
       </div>
 
-      {suggestion && (
+      {suggestion && isRealSuggestion && (
         <button className={`assistant-accept ${accepted ? "accepted" : ""}`} onClick={() => setAccepted((v) => !v)}>
           {accepted ? <Check size={14} /> : <Flame size={14} />}
           {/* Denetçi #49: düğme hiçbir yere kaydetmiyor; "Akışa eklendi" yanıltıcıydı. */}

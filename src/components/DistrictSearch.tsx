@@ -31,7 +31,9 @@ export function DistrictSearch({ userId }: { userId: string }) {
         .then(({ data }) => {
           if (cancelled) return;
           if (data?.ok) {
-            setResults(Array.isArray(data.suggestions) ? data.suggestions : []);
+            // Denetçi #49: biçimi bozuk öğe (text yok/metin değil) ekranı çökertmesin.
+            const list = Array.isArray(data.suggestions) ? data.suggestions : [];
+            setResults(list.filter((x: unknown): x is { text: string } => !!x && typeof (x as { text?: unknown }).text === "string" && (x as { text: string }).text.trim() !== ""));
             setStatus(data.capReached ? "limit" : "done");
           } else {
             setResults([]);

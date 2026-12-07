@@ -67,3 +67,10 @@ test("denetçi #49: yeni öneri istenince önceki onay sıfırlanır", () => {
   const i = s.indexOf("async function ask()");
   assert.ok(i > 0 && s.indexOf("setAccepted(false)", i) > i && s.indexOf("setAccepted(false)", i) < s.indexOf("findBlockedTerm(query)", i));
 });
+test("denetçi #49: onay düğmesi yalnız gerçek öneride, bozuk şehir önerileri süzülür", () => {
+  const a = readFileSync("src/components/AssistantPanel.tsx", "utf8");
+  assert.match(a, /suggestion && isRealSuggestion &&/);
+  assert.match(a, /setIsRealSuggestion\(result\.ok\)/);
+  const d = readFileSync("src/components/DistrictSearch.tsx", "utf8");
+  assert.match(d, /typeof \(x as \{ text\?: unknown \}\)\.text === "string"/);
+});
