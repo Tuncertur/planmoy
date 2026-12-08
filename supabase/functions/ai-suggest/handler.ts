@@ -42,6 +42,8 @@ export async function readCapped(req: Request, max: number): Promise<string | nu
 export type SuggestDeps = {
   getUser: (authHeader: string) => Promise<{ id: string } | null>;
   env: (key: string) => string | undefined;
+  /** Sunucudaki yaş BEYANI kaydı (user_age_attestations, migration 0039). Verilmezse yaş "unknown" kalır. */
+  getAttestation?: (authHeader: string, userId: string) => Promise<{ data: unknown; error: unknown }>;
   now?: () => Date;
 };
 
@@ -54,7 +56,7 @@ export async function handleSuggest(req: Request, deps: SuggestDeps): Promise<Re
   const user = await deps.getUser(authHeader);
   if (!user) return json({ ok: false, reason: "invalid-session", suggestion: null }, 401);
 
-  // 18+ alanı: karar SUNUCUDA. Yaş doğrulama kaynağı henüz yok, beyan doğrulama sayılmaz → "unknown".
+  // 18+ alanı: karar SUNUCUDA. Yaş doğrulama kaynağı henüz yok; beyan kaydı doğrulama sayılmaz.
   // Gövdeden yalnız `lang` okunur; system/prompt (kullanıcı verisi) hiçbir yere iletilmez.
   let lang: unknown = undefined;
   // Gövde yalnız `lang` için okunur; büyük gövde ayrıştırılmaz (eski istemcinin system/prompt'u gereksiz).
@@ -67,7 +69,16 @@ export async function handleSuggest(req: Request, deps: SuggestDeps): Promise<Re
   }
   if (lang !== "tr" && lang !== "en") lang = langFromHeader(req.headers.get("Accept-Language"));
   const now = deps.now?.() ?? new Date();
-  const mode = decideMode({ enabled: deps.env("AI_ENABLED"), provider: deps.env("AI_PROVIDER") }, ageStatusFrom({}));
+  // Yaş beyanı kaydı yalnız 18 altı / beyanlı yetişkin ayrımı içindir; beyan doğrulama SAYILMAZ, dış AI'yı açmaz.
+  // Kayıt yoksa, tablo henüz yoksa, okuma hata verir veya fırlatırsa yaş "unknown" kalır (fail-closed).
+  let attestation: unknown = null;
+  if (deps.getAttestation) {
+    try {
+      const r = await deps.getAttestation(authHeader, user.id);
+      attestation = r && !r.error ? r.data : null;
+    } catch { attestation = null; }
+  }
+  const mode = decideMode({ enabled: deps.env("AI_ENABLED"), provider: deps.env("AI_PROVIDER") }, ageStatusFrom({ attestation }));
   const reason = mode.kind === "rules" ? mode.reason : "ai-off"; // sağlayıcı bağdaştırıcısı yok
   return json({ ok: true, suggestion: ruleSuggestion(lang, now), source: "rules", reason });
 }

@@ -23,5 +23,13 @@ serve((req) =>
       const { data: { user } } = await userClient.auth.getUser();
       return user;
     },
+    // Yaş beyanı kaydı (migration 0039) kullanıcının KENDİ oturumuyla okunur (RLS: yalnız kendi satırı).
+    getAttestation: async (authHeader, userId) => {
+      const userClient = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+        global: { headers: { Authorization: authHeader } },
+      });
+      const { data, error } = await userClient.from("user_age_attestations").select("min_age").eq("user_id", userId).maybeSingle();
+      return { data, error };
+    },
   })
 );
