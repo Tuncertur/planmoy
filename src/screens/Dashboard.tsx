@@ -1,6 +1,7 @@
 import { AiUsageCard } from "../components/AiUsageCard";
 import { SHOT_MODE, SHOT_INTERVAL_MS, SHOT_VIEWS } from "../lib/shotMode";
 import { useEffect, useState, useRef } from "react";
+import { createPortal } from "react-dom";
 import { isNativeApp } from "../lib/paddle";
 import {
   ArrowUpRight, CalendarDays, Check, ChevronRight, ChevronLeft, Menu, Compass, FileText,
@@ -13,6 +14,8 @@ import { NavSearch } from "../components/NavSearch";
 import { NotificationsBell } from "../components/NotificationsBell";
 import { DistrictSearch } from "../components/DistrictSearch";
 import { LocationBadge } from "../components/LocationBadge";
+import { LocationChip } from "../components/LocationChip";
+import { ThemeSwitcher } from "../components/ThemeSwitcher";
 import { supabase } from "../lib/supabase";
 import { isMissingColumn } from "../lib/smartPlanData";
 import { askAi } from "../lib/ai";
@@ -143,6 +146,18 @@ export function Dashboard({ userId, email }: { userId: string; email: string }) 
   const [mode, setMode] = useState<Mode>("personal");
   const [view, setView] = useState<ViewId>("flow");
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  // Menü kapanınca odak sabit menü düğmesine döner (VoiceOver/klavye kullanıcısı yerini kaybetmesin).
+  const menuBtnRef = useRef<HTMLButtonElement>(null);
+  const sidebarWasOpen = useRef(false);
+  useEffect(() => {
+    if (sidebarWasOpen.current && !sidebarOpen) menuBtnRef.current?.focus();
+    sidebarWasOpen.current = sidebarOpen;
+  }, [sidebarOpen]);
+  // Menü açıkken sabit dil/konum düğmeleri menünün üstünde kalmasın.
+  useEffect(() => {
+    document.body.classList.toggle("menu-open", sidebarOpen);
+    return () => document.body.classList.remove("menu-open");
+  }, [sidebarOpen]);
   useEffect(() => {
     if (!SHOT_MODE) return;
     let i = 0;
@@ -295,6 +310,7 @@ export function Dashboard({ userId, email }: { userId: string; email: string }) 
           </div>
         )}
         <div className="sidebar-bottom">
+          <ThemeSwitcher inline />
           <p style={{ fontSize: 10, color: "var(--space-muted, #7893ad)", padding: "0 12px 8px" }}>
             {tt({ tr: "İpucu: Menü öğelerini sürükleyerek sırasını değiştirebilirsin — tercihin hesabına kaydedilir.", en: "Tip: drag menu items to reorder them — your preference is saved to your account." })}
           </p>
@@ -313,16 +329,25 @@ export function Dashboard({ userId, email }: { userId: string; email: string }) 
       {sidebarOpen && (
         <button className="sidebar-backdrop" onClick={() => setSidebarOpen(false)} aria-label={tt({ tr: "Menüyü kapat", en: "Close menu" })} />
       )}
+      {!sidebarOpen &&
+        createPortal(
+          <button
+            ref={menuBtnRef}
+            className="floating-menu-btn"
+            onClick={() => setSidebarOpen(true)}
+            aria-label={tt({ tr: "Menüyü aç", en: "Open menu" })}
+          >
+            <Menu size={20} />
+          </button>,
+          document.body
+        )}
       <main className="main-canvas">
         <header className="topbar">
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <button
-              className="hamburger-btn"
-              onClick={() => setSidebarOpen((v) => !v)}
-              aria-label={tt({ tr: "Menüyü aç/kapat", en: "Toggle menu" })}
-            >
-              <Menu size={20} />
-            </button>
+            {/* Tuncer isteği (07.12): menü düğmesi her sayfada sol üstte sabit ve yarı saydam.
+                Düğme body'ye portal ile çizilir; `.overview-blue > *` ve animasyonlu ata öğeler
+                position:fixed'i bozmasın. Burada yalnız yer tutucu kalır (başlık kaymasın). */}
+            <span className="hamburger-slot" aria-hidden="true" />
             <button
               className="nav-arrow-btn"
               onClick={goBack}
@@ -354,6 +379,7 @@ export function Dashboard({ userId, email }: { userId: string; email: string }) 
             <LocationBadge userId={userId} />
           </div>
         </header>
+        <LocationChip userId={userId} />
 
         {view === "flow" && (
           <>

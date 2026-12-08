@@ -145,3 +145,42 @@ html[data-theme="glass"] .form-error p { color: #ffe3de !important; }
 
 /* Giriş ekranı özellik ikonları: açık zeminde koyu lacivert ikon (beyaz-üstü-beyaz görünmezliği giderildi) */
 html[data-theme="glass"] .auth-feature-icon > svg:first-child { color: #16205a !important; stroke-width: 2.2; }
+
+/* Tuncer 07.12: cam temada beyaz kartlar + açık renk yazı okunmuyordu
+   ("Kullanım bilgisi…", "0 görev seni bekliyor"). Kartlar da cam olur, yazı açık kalır. */
+html[data-theme="glass"] .app-shell .today-focus-banner,
+html[data-theme="glass"] .app-shell .ai-usage {
+  background: rgba(255,255,255,.08) !important;
+  border: 1px solid rgba(255,255,255,.22) !important;
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  box-shadow: 0 10px 30px rgba(0,0,0,.18) !important;
+}
+html[data-theme="glass"] .app-shell .ai-usage-retry { border-color: rgba(255,255,255,.45) !important; }
+
+/* Tuncer 07.12: telefonda üst üste binen / okunmayan yazılar (ana sayfa). */
+html[data-theme="glass"] .app-shell .fire-score-band {
+  background: rgba(255,255,255,.08) !important;
+  border: 1px solid rgba(255,214,120,.45) !important;
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+}
+html[data-theme="glass"] .app-shell .fire-score-band h2 { color: #ffd98a !important; }
+html[data-theme="glass"] .app-shell .fire-score-band h2 span,
+html[data-theme="glass"] .app-shell .fire-score-band p { color: #e6edf9 !important; }
+@media (max-width: 900px) {
+  /* "YAPAY ZEKA" başlığının üstüne binen ✦ zarfı akışa alınır. */
+  html .app-shell .focus-envelope { position: static !important; display: inline-grid !important; margin: 0 0 10px !important; animation: none !important; transform: none !important; }
+  /* Hızlı başlangıç kartları: simge solda, başlık ve alt yazı alt alta, ok sağ üstte. */
+  html .app-shell .quick-actions-personal { grid-template-columns: 1fr !important; padding: 18px 0 !important; }
+  html .app-shell .quick-actions-personal-list { grid-template-columns: 1fr !important; }
+  html .app-shell .quick-actions-personal-list a {
+    position: relative; display: grid !important; grid-template-columns: auto 1fr !important; align-items: center;
+    column-gap: 12px !important; row-gap: 2px !important; min-height: 64px !important; padding: 12px 40px 12px 14px !important; text-align: left !important;
+  }
+  html .app-shell .quick-actions-personal-list a > span { grid-column: 1 !important; grid-row: 1 / span 2; }
+  html .app-shell .quick-actions-personal-list a > b { grid-column: 2; font-size: 14px !important; }
+  html .app-shell .quick-actions-personal-list a > small { grid-column: 2; font-size: 12px !important; }
+  html .app-shell .quick-actions-personal-list a > svg { position: absolute; top: 12px; right: 14px; }
+}
+html[data-theme="glass"] .app-shell .quick-actions-personal-list a { background: rgba(255,255,255,.08) !important; border: 1px solid rgba(255,255,255,.22) !important; }
+html[data-theme="glass"] .app-shell .quick-actions-personal-list a b { color: #fff !important; }
+html[data-theme="glass"] .app-shell .quick-actions-personal-list a small { color: #c9d6ee !important; }

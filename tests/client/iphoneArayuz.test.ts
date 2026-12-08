@@ -84,3 +84,60 @@ test("denetçi #49: klavye hesabı görünür bölgenin kaymasını (offsetTop) 
   assert.equal(isHiddenByKeyboard({ top: 100, bottom: 140 }, 400, 12, 300), true);
   assert.equal(isHiddenByKeyboard({ top: 690, bottom: 730 }, 400, 12, 300), true);
 });
+test("menü düğmesi: kaynakta body'ye portal, fixed + safe-area, menü açıkken yok, 44px dokunma alanı", () => {
+  // Not: bu test kaynak metnini denetler; kaydırma sırasında görünürlük iPhone 13
+  // emülasyonu (Playwright) ekran görüntüleriyle doğrulandı, gerçek cihaz testi ayrı.
+  const d = readFileSync("src/screens/Dashboard.tsx", "utf8");
+  const m = d.match(/\{!sidebarOpen &&\s*createPortal\(\s*<button\s+ref=\{menuBtnRef\}\s+className="floating-menu-btn"([\s\S]*?)<\/button>,\s*document\.body\s*\)\}/);
+  assert.ok(m, "düğme yalnız menü kapalıyken, document.body'ye portal ile çizilmeli");
+  assert.match(m[1], /onClick=\{\(\) => setSidebarOpen\(true\)\}/);
+  assert.match(m[1], /aria-label=\{tt\(\{ tr: "Menüyü aç"/);
+  // Menü kapatma yolu (arka perde) duruyor.
+  assert.match(d, /className="sidebar-backdrop" onClick=\{\(\) => setSidebarOpen\(false\)\}/);
+  const css = readFileSync("src/real-css/core-styles.css", "utf8");
+  const i = css.lastIndexOf(".floating-menu-btn {");
+  const block = css.slice(i, css.indexOf("}", i));
+  assert.match(block, /position: fixed/);
+  assert.match(block, /safe-area-inset-top/);
+  assert.match(block, /safe-area-inset-left/);
+  assert.match(block, /backdrop-filter/);
+  const w = Number(block.match(/width: (\d+)px/)?.[1]);
+  const h = Number(block.match(/height: (\d+)px/)?.[1]);
+  assert.ok(w >= 44 && h >= 44, "Apple önerisi: en az 44x44 dokunma alanı");
+});
+test("menü düğmesi: menü kapanınca odak düğmeye döner", () => {
+  const d = readFileSync("src/screens/Dashboard.tsx", "utf8");
+  assert.match(d, /if \(sidebarWasOpen\.current && !sidebarOpen\) menuBtnRef\.current\?\.focus\(\);/);
+});
+test("konum kutusu: geçerli konumu gösterir, dokununca düzenlenir, GPS'e dönülebilir", () => {
+  const d = readFileSync("src/components/DistrictSearch.tsx", "utf8");
+  assert.match(d, /value=\{editing \? query : current\}/);
+  assert.match(d, /location\.activeSource === "manual"\s*\?\s*location\.savedManualAddress/);
+  // Odaklanınca öneri servisine boşuna istek gitmesin: arama yalnız metin değişince.
+  assert.match(d, /if \(!dirty \|\| query\.trim\(\)\.length < 3\)/);
+  assert.match(d, /await location\.clearManualAddress\(\);\s*location\.useGps\(\);/);
+});
+import { cityFromTimeZone, nearestCity } from "../../src/lib/approxCity.ts";
+test("tahmini konum: saat diliminden şehir (veri cihazdan çıkmaz)", () => {
+  assert.equal(cityFromTimeZone("Europe/Moscow", "ru"), "Москва");
+  assert.equal(cityFromTimeZone("Europe/Istanbul", "tr"), "İstanbul");
+  assert.equal(cityFromTimeZone("Europe/Moscow", "de"), "Moscow");
+  assert.equal(cityFromTimeZone("Pacific/Fiji", "tr"), null);
+  assert.equal(cityFromTimeZone(undefined, "tr"), null);
+});
+test("GPS şehri: en yakın bilinen şehir, uzaksa null", () => {
+  assert.equal(nearestCity(55.75, 37.6, "ru"), "Москва");
+  assert.equal(nearestCity(41.04, 29.0, "tr"), "İstanbul");
+  assert.equal(nearestCity(0, -150, "tr"), null);
+});
+test("konum çipi: sağ üstte portal, tema düğmesi telefonda menüye taşındı", () => {
+  const chip = readFileSync("src/components/LocationChip.tsx", "utf8");
+  assert.match(chip, /createPortal\(/);
+  assert.match(chip, /document\.body/);
+  const d = readFileSync("src/screens/Dashboard.tsx", "utf8");
+  assert.match(d, /<ThemeSwitcher inline \/>/);
+  assert.match(d, /<LocationChip userId=\{userId\} \/>/);
+  const css = readFileSync("src/real-css/core-styles.css", "utf8");
+  assert.match(css, /body:has\(\.app-shell\) \.theme-switcher:not\(\.lang-switcher\):not\(\.theme-inline\) \{ display: none; \}/);
+  assert.match(css, /body\.menu-open \.theme-switcher\.lang-switcher, body\.menu-open \.location-chip/);
+});

@@ -442,7 +442,7 @@ html[data-theme="violet"] .nav-item svg { color: rgba(255,255,255,0.75) !importa
 .assistant-page h2 em { color: #d9471b; font-style: normal; }
 .assistant-page .assistant-close { flex: 0 0 auto; width: 40px; height: 40px; }
 .assistant-page .assistant-results button { display: flex; align-items: center; justify-content: space-between; min-height: 40px; padding: 0 10px; border: 1px solid #ead9be; border-radius: 8px; background: #fff; color: #30231f; font: inherit; font-size: 13px; cursor: pointer; }
-.assistant-page .assistant-links button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 3px; min-height: 40px; border: 0; border-top: 1px solid #ead9be; background: transparent; color: #896e5c; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
+.assistant-page .assistant-links button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 3px; min-height: 40px; border: 0; border-top: 1px solid #ead9be; background: transparent; color: #5c4232; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
 .assistant-page .assistant-copy, .assistant-page .assistant-empty p, .assistant-page .assistant-suggestion p { font-size: 13px; }
 .sidebar-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .sidebar-close, .sidebar-backdrop { display: none; }
@@ -458,8 +458,72 @@ html[data-theme="violet"] .nav-item svg { color: rgba(255,255,255,0.75) !importa
 /* Asistan sayfası açık zeminli kart: koyu temaların beyaz yazı kuralları burada okunmaz hale getiriyordu. */
 html .app-shell .assistant-page h2 { color: #30231f !important; }
 html .app-shell .assistant-page h2 em { color: #d9471b !important; }
-html .app-shell .assistant-page p, html .app-shell .assistant-page .assistant-copy { color: #6b5a50 !important; }
-html .app-shell .assistant-page .assistant-suggestion p { color: #593626 !important; }
+html .app-shell .assistant-page p, html .app-shell .assistant-page .assistant-copy { color: #3b2c24 !important; }
+html .app-shell .assistant-page .assistant-suggestion p { color: #3f2418 !important; }
 html .app-shell .assistant-page input { color: #173e6c !important; background: transparent !important; border: 0 !important; box-shadow: none !important; }
-html .app-shell .assistant-page input::placeholder { color: #7f97ad !important; }
+html .app-shell .assistant-page input::placeholder { color: #4f6a84 !important; }
 html .app-shell .assistant-page .assistant-kicker { color: #b15b19 !important; }
+
+/* Sabit menü düğmesi (Tuncer isteği, 07.12): mobil/tablette her sayfada sol üstte, kaydırınca da
+   görünür, yarı saydam; çentik (safe-area) payı bırakılır. Masaüstünde kenar çubuğu zaten açık. */
+.floating-menu-btn, .hamburger-slot { display: none; }
+@media (max-width: 900px) {
+  .hamburger-slot { display: block; flex: 0 0 auto; width: 44px; height: 44px; }
+  .floating-menu-btn {
+    position: fixed; z-index: 150;
+    top: calc(env(safe-area-inset-top, 0px) + 10px);
+    left: calc(env(safe-area-inset-left, 0px) + 12px);
+    display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
+    border: 1px solid rgba(255,255,255,.35); border-radius: 12px;
+    background: rgba(16,42,86,.38); color: #fff; cursor: pointer;
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    box-shadow: 0 6px 18px rgba(0,0,0,.18);
+  }
+  .floating-menu-btn:active { background: rgba(16,42,86,.6); }
+}
+
+/* Tuncer 07.12: telefonda tema düğmesi menüye taşındı; sağ üstte (onun yerinde) konum
+   kutusu. Dil bayrağı en sağa geçer, konum kutusu onun soluna. Masaüstü değişmez. */
+.location-chip, .location-chip-panel, .theme-inline { display: none; }
+@media (max-width: 900px) {
+  body:has(.app-shell) .theme-switcher:not(.lang-switcher):not(.theme-inline) { display: none; }
+  body:has(.app-shell) .theme-switcher.lang-switcher { right: calc(env(safe-area-inset-right, 0px) + 14px); }
+  .theme-inline { display: block; position: relative; top: auto; right: auto; z-index: auto; margin: 0 12px 10px; }
+  .theme-inline .theme-trigger { width: auto !important; padding: 0 12px !important; justify-content: flex-start !important; }
+  .theme-inline .theme-trigger span { display: inline !important; }
+  .theme-inline .theme-menu { position: static; width: auto; margin-top: 8px; }
+
+  .topbar .district-search, .topbar .location-badge { display: none !important; }
+  .topbar { height: auto !important; min-height: 76px; flex-wrap: wrap; row-gap: 8px; padding-bottom: 10px; }
+  .topbar > div:first-child { flex-wrap: wrap; row-gap: 6px; width: 100%; }
+  .topbar > div:first-child > div:last-child { flex: 1 1 100%; }
+
+  .location-chip {
+    position: fixed; z-index: 150;
+    top: calc(env(safe-area-inset-top, 0px) + 12px);
+    right: calc(env(safe-area-inset-right, 0px) + 58px);
+    display: inline-flex; align-items: center; gap: 6px;
+    max-width: calc(100vw - 58px - 178px); height: 36px; padding: 0 10px;
+    border: 1px solid rgba(255,255,255,.35); border-radius: 10px;
+    background: rgba(16,42,86,.38); color: #fff; font: inherit; font-size: 12px; font-weight: 800;
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    box-shadow: 0 6px 18px rgba(0,0,0,.18); cursor: pointer;
+  }
+  .location-chip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .location-chip-panel {
+    position: fixed; z-index: 160; display: flex; flex-direction: column; gap: 8px;
+    top: calc(env(safe-area-inset-top, 0px) + 56px);
+    left: 12px; right: 12px; padding: 14px;
+    border: 1px solid #2c4166; border-radius: 14px; background: #0f1c38; color: #eef4ff;
+    box-shadow: 0 20px 50px rgba(0,0,0,.35);
+  }
+  .location-chip-panel small { color: #b9c8e3; font-size: 12px; }
+  .location-chip-action {
+    display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px;
+    border: 1px solid #2c4166; border-radius: 10px; background: rgba(255,255,255,.06);
+    color: inherit; font: inherit; font-size: 14px; font-weight: 700; text-align: left; cursor: pointer;
+  }
+}
+@media (max-width: 900px) {
+  body.menu-open .theme-switcher.lang-switcher, body.menu-open .location-chip, body.menu-open .location-chip-panel { display: none !important; }
+}
