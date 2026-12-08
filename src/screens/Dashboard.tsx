@@ -59,6 +59,7 @@ type ViewId =
 // sonra keşif/seyahat, sonra kişiselleştirme, en altta plan + hesap. "Acil Arama (112)"
 // sıralamanın dışında, kenar çubuğunun en altına sabitlenir (bkz. PINNED_NAV_ID).
 const PINNED_NAV_ID: ViewId = "emergency-call";
+const MENU_LABEL: Dict = { tr: "Ana menü", en: "Main menu" };
 const ASSISTANT_LABEL: Dict = { tr: "Yapay Zeka Asistanı", en: "AI Assistant" };
 
 // "/" ile başlayan adres aynı sekmede açılır (uygulama içi sayfa), diğerleri yeni sekmede.
@@ -128,6 +129,7 @@ function NavItem({
   return (
     <button
       onClick={onClick}
+      aria-current={active ? "page" : undefined}
       draggable
       onDragStart={onDragStart}
       onDragOver={onDragOver}
@@ -149,6 +151,26 @@ export function Dashboard({ userId, email }: { userId: string; email: string }) 
   // Menü kapanınca odak sabit menü düğmesine döner (VoiceOver/klavye kullanıcısı yerini kaybetmesin).
   const menuBtnRef = useRef<HTMLButtonElement>(null);
   const sidebarWasOpen = useRef(false);
+  const closeMenuRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const mobile = window.matchMedia("(max-width: 900px)");
+    const reset = () => { if (!mobile.matches) setSidebarOpen(false); };
+    mobile.addEventListener("change", reset);
+    return () => mobile.removeEventListener("change", reset);
+  }, []);
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    let frame = 0;
+    const deadline = performance.now() + 500;
+    const focusVisibleClose = () => {
+      const close = closeMenuRef.current;
+      if (!close || close.closest("aside")?.contains(document.activeElement)) return;
+      if (getComputedStyle(close).visibility === "visible") close.focus({ preventScroll: true });
+      else if (performance.now() < deadline) frame = requestAnimationFrame(focusVisibleClose);
+    };
+    frame = requestAnimationFrame(focusVisibleClose);
+    return () => cancelAnimationFrame(frame);
+  }, [sidebarOpen]);
   useEffect(() => {
     if (sidebarWasOpen.current && !sidebarOpen) menuBtnRef.current?.focus();
     sidebarWasOpen.current = sidebarOpen;
@@ -215,7 +237,7 @@ export function Dashboard({ userId, email }: { userId: string; email: string }) 
       });
   }, [userId]);
 
-  const currentNavItems = mode === "personal" ? personalNavItems : businessNavItems;
+  const currentNavItems: typeof personalNavItems = mode === "personal" ? personalNavItems : businessNavItems;
   const currentOrder = mode === "personal" ? personalOrder : businessOrder;
 
   async function persistOrder(next: ViewId[]) {
@@ -257,13 +279,40 @@ export function Dashboard({ userId, email }: { userId: string; email: string }) 
 
   return (
     <div className="app-shell overview-blue home-choice">
-      <aside className={`sidebar ${sidebarOpen ? "sidebar-open" : ""}`}>
+      <aside
+        id="planmoy-menu"
+        className={`sidebar ${sidebarOpen ? "sidebar-open" : ""}`}
+        role={sidebarOpen ? "dialog" : undefined}
+        aria-modal={sidebarOpen || undefined}
+        aria-label={sidebarOpen ? tt(MENU_LABEL) : undefined}
+        onKeyDown={(e) => {
+          if (!sidebarOpen) return;
+          if (e.key === "Escape") {
+            e.preventDefault();
+            setSidebarOpen(false);
+          }
+          if (e.key !== "Tab") return;
+          const controls = Array.from(e.currentTarget.querySelectorAll<HTMLElement>("button:not([disabled]), a[href], summary"))
+            .filter((control) => control.getClientRects().length > 0 &&
+              (control.tagName === "SUMMARY" || !control.closest("details:not([open])")));
+          const first = controls[0];
+          const last = controls.at(-1);
+          if (!first || !last) return;
+          if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+          }
+        }}
+      >
         <div className="sidebar-head">
           <a href="/" className="brand" onClick={(e) => e.preventDefault()}>
             plan<span>moy</span>
             <i />
           </a>
-          <button className="sidebar-close" onClick={() => setSidebarOpen(false)} aria-label={tt({ tr: "Menüyü kapat", en: "Close menu" })}>
+          <button ref={closeMenuRef} className="sidebar-close" onClick={() => setSidebarOpen(false)} aria-label={tt({ tr: "Menüyü kapat", en: "Close menu" })}>
             <X size={18} />
           </button>
         </div>
@@ -274,7 +323,7 @@ export function Dashboard({ userId, email }: { userId: string; email: string }) 
             <small>{mode === "personal" ? tt({ tr: "Kişisel alan", en: "Personal space" }) : tt({ tr: "İşletme alanı", en: "Business space" })}</small>
           </div>
         </div>
-        <nav className="side-nav" aria-label="Ana menü">
+        <nav className="side-nav" aria-label={tt(MENU_LABEL)}>
           {mode === "personal" && (
             <NavItem
               item={{ id: "assistant", icon: <Flame size={17} />, label: ASSISTANT_LABEL }}
@@ -290,7 +339,12 @@ export function Dashboard({ userId, email }: { userId: string; email: string }) 
               key={item.id}
               item={item}
               active={view === item.id}
-              onClick={() => (item as any).external ? openExternal((item as any).external) : navigateTo(item.id)}
+              onClick={() => {
+                if (item.external) {
+                  setSidebarOpen(false);
+                  openExternal(item.external);
+                } else navigateTo(item.id);
+              }}
               onDragStart={() => (dragId.current = item.id)}
               onDragOver={(e) => e.preventDefault()}
               onDrop={() => handleDrop(item.id)}
@@ -311,7 +365,7 @@ export function Dashboard({ userId, email }: { userId: string; email: string }) 
         )}
         <div className="sidebar-bottom">
           <ThemeSwitcher inline />
-          <p style={{ fontSize: 10, color: "var(--space-muted, #7893ad)", padding: "0 12px 8px" }}>
+          <p className="menu-reorder-tip" style={{ fontSize: 10, color: "var(--space-muted, #7893ad)", padding: "0 12px 8px" }}>
             {tt({ tr: "İpucu: Menü öğelerini sürükleyerek sırasını değiştirebilirsin — tercihin hesabına kaydedilir.", en: "Tip: drag menu items to reorder them — your preference is saved to your account." })}
           </p>
           <div className="fire-note">
@@ -327,7 +381,7 @@ export function Dashboard({ userId, email }: { userId: string; email: string }) 
       </aside>
 
       {sidebarOpen && (
-        <button className="sidebar-backdrop" onClick={() => setSidebarOpen(false)} aria-label={tt({ tr: "Menüyü kapat", en: "Close menu" })} />
+        <button className="sidebar-backdrop" onClick={() => setSidebarOpen(false)} tabIndex={-1} aria-hidden="true" aria-label={tt({ tr: "Menüyü kapat", en: "Close menu" })} />
       )}
       {!sidebarOpen &&
         createPortal(
@@ -335,13 +389,16 @@ export function Dashboard({ userId, email }: { userId: string; email: string }) 
             ref={menuBtnRef}
             className="floating-menu-btn"
             onClick={() => setSidebarOpen(true)}
+            aria-controls="planmoy-menu"
+            aria-expanded={sidebarOpen}
+            aria-haspopup="dialog"
             aria-label={tt({ tr: "Menüyü aç", en: "Open menu" })}
           >
             <Menu size={20} />
           </button>,
           document.body
         )}
-      <main className="main-canvas">
+      <main className="main-canvas" inert={sidebarOpen}>
         <header className="topbar">
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             {/* Tuncer isteği (07.12): menü düğmesi her sayfada sol üstte sabit ve yarı saydam.
