@@ -141,3 +141,15 @@ test("konum çipi: sağ üstte portal, tema düğmesi telefonda menüye taşınd
   assert.match(css, /body:has\(\.app-shell\) \.theme-switcher:not\(\.lang-switcher\):not\(\.theme-inline\) \{ display: none; \}/);
   assert.match(css, /body\.menu-open \.theme-switcher\.lang-switcher, body\.menu-open \.location-chip/);
 });
+
+test("mobile menu: selected page, keyboard dismissal and background isolation", () => {
+  const d = readFileSync("src/screens/Dashboard.tsx", "utf8");
+  const css = readFileSync("src/real-css/core-styles.css", "utf8");
+  assert.match(d, /aria-current=\{active \? "page" : undefined\}/);
+  assert.match(d, /aria-controls="planmoy-menu"/);
+  assert.match(d, /requestAnimationFrame\(focusVisibleClose\)/);
+  assert.match(d, /if \(e\.key === "Escape"\)/);
+  assert.match(d, /<main className="main-canvas" inert=\{sidebarOpen\}>/);
+  assert.match(css, /#planmoy-menu:not\(\.sidebar-open\) \{ visibility: hidden/);
+  assert.match(css, /#planmoy-menu \.nav-item \{\s*min-height: 46px/);
+});

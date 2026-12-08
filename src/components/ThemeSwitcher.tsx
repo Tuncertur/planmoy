@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Check, Palette } from "lucide-react";
 import { safeGet, safeSet } from "../lib/safeStorage";
+import { tt } from "../lib/i18n";
 import { useDismissDetails } from "../lib/useDismissDetails";
 
 export type Theme = "glass" | "violet" | "orbit" | "ocean" | "mono" | "sun" | "aurora";
@@ -40,14 +41,14 @@ export function ThemeSwitcher({ inline = false }: { inline?: boolean }) {
     <details className={inline ? "theme-switcher theme-inline" : "theme-switcher"} ref={menuRef}>
       <summary className="theme-trigger">
         <Palette size={16} />
-        <span>Tema</span>
+        <span>{tt({ tr: "Tema", en: "Theme" })}</span>
         <i style={{ background: current.swatches[1] }} />
       </summary>
-      <div className="theme-menu" role="dialog" aria-label="Görünüm temaları">
+      <div className="theme-menu" role="dialog" aria-label={tt({ tr: "Görünüm temaları", en: "Appearance themes" })}>
         <div className="theme-menu-head">
           <div>
-            <b>Görünümünü seç</b>
-            <small>Her sayfada kaydedilir</small>
+            <b>{tt({ tr: "Görünümünü seç", en: "Choose your appearance" })}</b>
+            <small>{tt({ tr: "Her sayfada kaydedilir", en: "Saved on every page" })}</small>
           </div>
         </div>
         <div className="theme-options">
@@ -60,7 +61,7 @@ export function ThemeSwitcher({ inline = false }: { inline?: boolean }) {
               </span>
               <span className="theme-copy">
                 <b>{item.label}</b>
-                <small>{item.note}</small>
+                {!inline && <small>{item.note}</small>}
               </span>
               {theme === item.id && <Check size={15} />}
             </button>
