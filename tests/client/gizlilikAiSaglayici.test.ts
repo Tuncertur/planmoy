@@ -59,8 +59,8 @@ test("plan-explain kapısı en elverişli girdide bile kapalı (sağlayıcı şa
 
 test("yeni paragraf ve tarih ekranda tt() ile gösteriliyor ve 6 dilde çevirisi var", () => {
   const EN = "AI: at present, no data is sent to any external AI provider. The suggestion and planning features that used AI before now work with built-in rules, without an AI provider. If an AI provider is used later, this text will be updated before that starts.";
-  const DATE = "Last updated: December 6, 2026";
-  assert.match(legal, /<p className="legal-updated">\{tt\(\{ tr: "Son güncelleme: 6 Aralık 2026", en: "Last updated: December 6, 2026" \}\)\}<\/p>/);
+  const DATE = "Last updated: December 9, 2026";
+  assert.match(legal, /<p className="legal-updated">\{tt\(\{ tr: "Son güncelleme: 9 Aralık 2026", en: "Last updated: December 9, 2026" \}\)\}<\/p>/);
   assert.doesNotMatch(legal, /November 8, 2026|8 Kasım 2026/);
   const para = legal.indexOf(`en: "${EN}"`);
   assert.ok(para > 0, "yeni paragraf kaynakta yok");
