@@ -85,7 +85,7 @@ export function TodayHighlights({ userId }: { userId: string }) {
           <Trophy size={16} className="text-[var(--color-cyan-300)]" />
         </span>
         <p className="mt-2 text-xs text-[var(--color-mist-500)]">{tt({ tr: "Bugünün öne çıkan maçı", en: "Today's featured match" })}</p>
-        <p className="mt-1 text-sm font-medium">{match ? `${match.home} - ${match.away}` : "—"}</p>
+        <p className="mt-1 text-sm font-medium">{match ? `${match.home} - ${match.away}` : tt({ tr: "Bugün için maç bilgisi yok", en: "No match info for today" })}</p>
       </article>
       <article className="orbit-card p-4">
         <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--color-cyan-400)]/12">

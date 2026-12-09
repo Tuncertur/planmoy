@@ -188,6 +188,7 @@ const t: Record<string, string> = {
  "No upcoming appointments": "没有即将到来的预约",
  "Fire points": "火焰点数",
  "No data yet": "暂无数据",
+ "No match info for today": "今天暂无比赛信息",
  "Flow balance": "日程平衡",
  "Your flow score today": "你今天的日程得分",
  "View tasks": "查看任务",
