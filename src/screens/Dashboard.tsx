@@ -36,6 +36,7 @@ import { TripPlannerScreen } from "./TripPlannerScreen";
 import { TravelPlacesScreen } from "./TravelPlacesScreen";
 import { PersonalizeScreen } from "./PersonalizeScreen";
 import { ProfileShareScreen } from "./ProfileShareScreen";
+import { datingProfileAvailable } from "../lib/platformFeatures";
 import { EmergencyCallScreen } from "./EmergencyCallScreen";
 import { ComingSoon } from "../components/ComingSoon";
 import {
@@ -84,7 +85,7 @@ const personalNavItems: { id: ViewId; icon: React.ReactNode; label: Dict; extern
   { id: "intelligence", icon: <Brain size={17} />, label: { tr: "Yapay zeka", en: "Intelligence" } },
   { id: "categories", icon: <Layers3 size={17} />, label: { tr: "Kategori rehberi", en: "Category guide" } },
   { id: "personalize", icon: <Sparkles size={17} />, label: { tr: "Kişiselleştir", en: "Personalize" } },
-  { id: "profile-share", icon: <UserRound size={17} />, label: { tr: "Profil Paylaş", en: "Share Profile" } },
+  ...(datingProfileAvailable() ? [{ id: "profile-share" as ViewId, icon: <UserRound size={17} />, label: { tr: "Profil Paylaş", en: "Share Profile" } }] : []),
   { id: "ext-flights" as ViewId, icon: <Plane size={17} />, label: { tr: "Uçaklar", en: "Flights" }, external: "https://www.google.com/travel/flights" },
   { id: "ext-concerts" as ViewId, icon: <Music size={17} />, label: { tr: "Konserler", en: "Concerts" }, external: "https://www.google.com/search?q=concerts+near+me" },
   ...(isNativeApp() ? [] : [{ id: "plan" as ViewId, icon: <Sparkles size={17} />, label: { tr: "Plan ve abonelik", en: "Plans & subscription" }, external: "/pricing" }]),
@@ -453,7 +454,7 @@ export function Dashboard({ userId, email }: { userId: string; email: string }) 
         {view === "restaurants" && <PanelWrap><TravelPlacesScreen userId={userId} category="restaurant" title={tt({ tr: "Restoranlar", en: "Restaurants" })} /></PanelWrap>}
         {view === "places-to-visit" && <PanelWrap><TravelPlacesScreen userId={userId} category="places" title={tt({ tr: "Gezilecek Yerler", en: "Places to Visit" })} /></PanelWrap>}
         {view === "personalize" && <PanelWrap><PersonalizeScreen userId={userId} /></PanelWrap>}
-        {view === "profile-share" && <PanelWrap><ProfileShareScreen userId={userId} /></PanelWrap>}
+        {view === "profile-share" && datingProfileAvailable() && <PanelWrap><ProfileShareScreen userId={userId} /></PanelWrap>}
         {view === "emergency-call" && <PanelWrap><EmergencyCallScreen userId={userId} /></PanelWrap>}
         {view === "stylesync" && <PanelWrap><StyleSyncScreen userId={userId} /></PanelWrap>}
         {view === "calendar" && <PanelWrap><CalendarScreen userId={userId} /></PanelWrap>}

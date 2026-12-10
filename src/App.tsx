@@ -14,6 +14,7 @@ import { LanguageSwitcher } from "./components/LanguageSwitcher";
 import { EventRsvpScreen } from "./screens/EventRsvpScreen";
 import { PublicBookingScreen } from "./screens/PublicBookingScreen";
 import { ProfileViewScreen } from "./screens/ProfileViewScreen";
+import { datingProfileAvailable } from "./lib/platformFeatures";
 import { PricingScreen } from "./screens/PricingScreen";
 import { BusinessProfileScreen } from "./screens/BusinessProfileScreen";
 
@@ -47,7 +48,7 @@ function App() {
       <Routes>
         <Route path="/events/:token" element={<EventRsvpScreen />} />
         <Route path="/book/:slug" element={<PublicBookingScreen />} />
-        <Route path="/profile/:token" element={<ProfileViewScreen />} />
+        {datingProfileAvailable() && <Route path="/profile/:token" element={<ProfileViewScreen />} />}
         <Route path="/legal" element={<LegalScreen onBack={() => window.history.back()} />} />
         <Route path="/privacy" element={<LegalScreen onBack={() => window.history.back()} />} />
         <Route path="/terms" element={<TermsScreen />} />
