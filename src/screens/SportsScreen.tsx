@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { optLabel } from "../lib/optionLabels";
 import { Bike, CircleDot, Dumbbell, ExternalLink, Globe2, Mountain, Newspaper, Trophy, Waves } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { tt } from "../lib/i18n";
@@ -33,7 +34,7 @@ export function SportsScreen() {
       <section style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 16 }}>
         <p className="eyebrow">{tt({ tr: "Ülkeye göre branşlar", en: "Sports by country" })}</p>
         <select value={country} onChange={(e) => setCountry(e.target.value)} className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm">
-          {countries.map((c) => <option key={c}>{c}</option>)}
+          {countries.map((c) => <option key={c} value={c}>{optLabel(c)}</option>)}
         </select>
       </section>
 
@@ -47,11 +48,11 @@ export function SportsScreen() {
                   <Icon size={20} className="text-[var(--color-cyan-300)]" />
                 </span>
                 <span style={{ fontSize: 10, display: "flex", alignItems: "center", gap: 4, color: "var(--color-mist-500)" }}>
-                  <Globe2 size={11} /> {sport.country}
+                  <Globe2 size={11} /> {optLabel(sport.country)}
                 </span>
               </div>
-              <h3 style={{ marginTop: 10 }}>{sport.name}</h3>
-              <p style={{ fontSize: 11, color: "var(--color-mist-500)" }}>{sport.searches}</p>
+              <h3 style={{ marginTop: 10 }}>{optLabel(sport.name)}</h3>
+              <p style={{ fontSize: 11, color: "var(--color-mist-500)" }}>{optLabel(sport.searches)}</p>
               <a href={`https://news.google.com/search?q=${encodeURIComponent(sport.query)}`} target="_blank" rel="noreferrer" className="text-xs text-[var(--color-cyan-300)] inline-flex items-center gap-1 mt-2">
                 {tt({ tr: "Haberleri aç", en: "Open news" })} <ExternalLink size={12} />
               </a>

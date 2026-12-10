@@ -17,6 +17,15 @@ export const DEFAULT_PROJECT_CAP_USD = 150; // ortam değişkeni PROJECT_MONTHLY
 export function policyFor(plan: string): { userCapUsd: number; textQueries: number } {
   return PLAN_POLICY[(plan as Plan) in PLAN_POLICY ? (plan as Plan) : "free"];
 }
+// 10.12 Tuncer kararı: ücretsiz kullanıcı yeni bölgede SINIRLI canlı mekân araması yapabilir (yalnız discover-search;
+// fotoğraf ve AI ücretli kalır). Kullanıcı başı aylık tavan ≈ 4 arama; ücretsiz aramalar proje harcaması 50 $'ı geçince durur.
+export const FREE_DISCOVER_SEARCH_USER_CAP_USD = 0.14;
+export const FREE_DISCOVER_PROJECT_CAP_USD = 50;
+/** discover-search için kullanıcı ve proje tavanı. Ücretli planlarda plan politikası aynen geçerli. */
+export function discoverSearchCaps(plan: string, projectCapUsd: number): { userCapUsd?: number; projectCapUsd: number } {
+  if (policyFor(plan) === PLAN_POLICY.free) return { userCapUsd: FREE_DISCOVER_SEARCH_USER_CAP_USD, projectCapUsd: Math.min(projectCapUsd, FREE_DISCOVER_PROJECT_CAP_USD) };
+  return { projectCapUsd };
+}
 export function projectCapFromEnv(v: string | undefined | null): number {
   const n = Number(v);
   return Number.isFinite(n) && n > 0 ? n : DEFAULT_PROJECT_CAP_USD;
@@ -68,13 +77,13 @@ type Rpc = { rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ d
 
 export async function reservePaidApi(
   admin: Rpc,
-  a: { userId: string; surface: string; amountUsd: number; plan: string; countsQuery: boolean; idemKey?: string | null; projectCapUsd: number; now?: Date; period?: string | null },
+  a: { userId: string; surface: string; amountUsd: number; plan: string; countsQuery: boolean; idemKey?: string | null; projectCapUsd: number; now?: Date; period?: string | null; userCapUsd?: number },
 ): Promise<Reservation> {
   const pol = policyFor(a.plan);
   try {
     const { data, error } = await admin.rpc("reserve_paid_api", {
       p_user_id: a.userId, p_month: monthKey(a.now), p_surface: a.surface, p_amount: a.amountUsd,
-      p_user_cap: pol.userCapUsd, p_counts_query: a.countsQuery, p_query_limit: pol.textQueries,
+      p_user_cap: a.userCapUsd ?? pol.userCapUsd, p_counts_query: a.countsQuery, p_query_limit: pol.textQueries,
       p_project_cap: a.projectCapUsd, p_idem_key: a.idemKey ?? null, p_period: a.period ?? null,
     });
     const r = data as { allowed?: unknown; reason?: unknown; ledger_id?: unknown } | null;

@@ -1,4 +1,5 @@
 import { AiUsageCard } from "../components/AiUsageCard";
+import { optLabel } from "../lib/optionLabels";
 import { SHOT_MODE, SHOT_INTERVAL_MS, SHOT_VIEWS } from "../lib/shotMode";
 import { useEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
@@ -274,7 +275,7 @@ export function Dashboard({ userId, email }: { userId: string; email: string }) 
             <small>{mode === "personal" ? tt({ tr: "Kişisel alan", en: "Personal space" }) : tt({ tr: "İşletme alanı", en: "Business space" })}</small>
           </div>
         </div>
-        <nav className="side-nav" aria-label="Ana menü">
+        <nav className="side-nav" aria-label={tt({ tr: "Ana menü", en: "Main menu" })}>
           {mode === "personal" && (
             <NavItem
               item={{ id: "assistant", icon: <Flame size={17} />, label: ASSISTANT_LABEL }}
@@ -298,7 +299,7 @@ export function Dashboard({ userId, email }: { userId: string; email: string }) 
           ))}
         </nav>
         {pinnedNavItem && (
-          <div style={{ padding: "6px 12px 0" }}>
+          <div style={{ padding: "6px 0 0" }}>
             <NavItem
               item={pinnedNavItem}
               active={view === pinnedNavItem.id}
@@ -415,7 +416,7 @@ export function Dashboard({ userId, email }: { userId: string; email: string }) 
               </div>
             </section>
 
-            <section className="mode-switch" aria-label="Nasıl kullanacaksın?">
+            <section className="mode-switch" aria-label={tt({ tr: "Nasıl kullanacaksın?", en: "How will you use it?" })}>
               <button className={mode === "personal" ? "selected" : ""} onClick={() => switchMode("personal")}>
                 <span className="mode-icon">
                   <HeartPulse size={20} />
@@ -847,9 +848,9 @@ function TasksInline({ userId }: { userId: string }) {
       <form onSubmit={add} className="inline-add">
         <input value={draft} disabled={saving} onChange={(e) => setDraft(e.target.value)} placeholder={tt({ tr: "Yeni görev ekle", en: "Add a new task" })} />
         <select value={newCategory} disabled={saving} onChange={(e) => setNewCategory(e.target.value as (typeof taskCategories)[number])}>
-          {taskCategories.map((c) => <option key={c}>{c}</option>)}
+          {taskCategories.map((c) => <option key={c} value={c}>{optLabel(c)}</option>)}
         </select>
-        <button aria-label="Görev ekle" disabled={saving}><Plus size={17} /></button>
+        <button aria-label={tt({ tr: "Görev ekle", en: "Add task" })} disabled={saving}><Plus size={17} /></button>
       </form>
       {saveError && (
         <p role="alert" style={{ fontSize: 13, marginTop: 6 }}>
@@ -875,7 +876,7 @@ function TasksInline({ userId }: { userId: string }) {
           {tt({ tr: "Görev kategorisi", en: "Task category" })}
           <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
             <option value="all">{tt({ tr: "Tüm kategoriler", en: "All categories" })}</option>
-            {taskCategories.map((c) => <option key={c}>{c}</option>)}
+            {taskCategories.map((c) => <option key={c} value={c}>{optLabel(c)}</option>)}
           </select>
         </label>
       </div>
@@ -887,7 +888,7 @@ function TasksInline({ userId }: { userId: string }) {
               <span className="task-check">{task.completed && <Check size={13} />}</span>
               <span>{task.title}</span>
             </button>
-            <small>{task.category}</small>
+            <small>{optLabel(task.category)}</small>
             <button className={`task-pin ${task.pinned ? "is-pinned" : ""}`} onClick={() => pin(task.id, task.pinned)} aria-label="Sabitle">
               📌
             </button>

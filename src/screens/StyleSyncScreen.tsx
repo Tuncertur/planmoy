@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { optLabel } from "../lib/optionLabels";
 import { ImagePlus, Plus, Shirt, Sparkles, Trash2, Dumbbell } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { askAi } from "../lib/ai";
@@ -21,7 +22,7 @@ export function StyleSyncScreen({ userId }: { userId: string }) {
   const [category, setCategory] = useState(categories[0]);
   const [color, setColor] = useState("");
   const [weather, setWeather] = useState(weatherOptions[1]);
-  const [occasion, setOccasion] = useState("Günlük plan");
+  const [occasion, setOccasion] = useState(() => tt({ tr: "Günlük plan", en: "Everyday plan" }));
   const [advice, setAdvice] = useState("");
   const [tryOnPlan, setTryOnPlan] = useState("");
   const [busy, setBusy] = useState(false);
@@ -118,7 +119,7 @@ export function StyleSyncScreen({ userId }: { userId: string }) {
         <div>
           <p className="eyebrow">{tt({ tr: "Koşul seç", en: "Pick a condition" })}</p>
           <select value={weather} onChange={(e) => setWeather(e.target.value)}>
-            {weatherOptions.map((w) => <option key={w}>{w}</option>)}
+            {weatherOptions.map((w) => <option key={w} value={w}>{optLabel(w)}</option>)}
           </select>
         </div>
         <div>
@@ -164,7 +165,7 @@ export function StyleSyncScreen({ userId }: { userId: string }) {
                 {item.imageUrl ? <img className="clothing-photo" src={item.imageUrl} alt={item.name} /> : <span className="clothing-mark"><Shirt size={19} /></span>}
                 <div>
                   <strong>{item.name}</strong>
-                  <small>{item.category} · {item.color}</small>
+                  <small>{optLabel(item.category)} · {item.color}</small>
                 </div>
                 <button onClick={() => remove(item)} aria-label={`${item.name} sil`}><Trash2 size={15} /></button>
               </div>
@@ -184,7 +185,7 @@ export function StyleSyncScreen({ userId }: { userId: string }) {
             <label>
               {tt({ tr: "Tür", en: "Type" })}
               <select value={category} onChange={(e) => setCategory(e.target.value)}>
-                {categories.map((c) => <option key={c}>{c}</option>)}
+                {categories.map((c) => <option key={c} value={c}>{optLabel(c)}</option>)}
               </select>
             </label>
             <label>

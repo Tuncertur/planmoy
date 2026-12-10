@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { optLabel } from "../lib/optionLabels";
 import { Compass, Heart, MapPin, Plus, Sparkles, Trash2, WandSparkles } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { askAi } from "../lib/ai";
@@ -113,7 +114,7 @@ export function SpaceScreen({ userId }: { userId: string }) {
             </label>
             <label>
               {tt({ tr: "Alan", en: "Category" })}
-              <select value={kind} onChange={(e) => setKind(e.target.value)}>{kinds.map((k) => <option key={k}>{k}</option>)}</select>
+              <select value={kind} onChange={(e) => setKind(e.target.value)}>{kinds.map((k) => <option key={k} value={k}>{optLabel(k)}</option>)}</select>
             </label>
             <button className="primary-button" disabled={busy}><Plus size={15} /> {tt({ tr: "Ekle", en: "Add" })}</button>
           </form>
@@ -121,7 +122,7 @@ export function SpaceScreen({ userId }: { userId: string }) {
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 12 }}>
             {interests.map((item) => (
               <span key={item.id} className="orbit-card" style={{ padding: "4px 10px", display: "flex", alignItems: "center", gap: 6, fontSize: 11 }}>
-                {item.name} <small style={{ color: "var(--color-mist-500)" }}>{item.kind}</small>
+                {item.name} <small style={{ color: "var(--color-mist-500)" }}>{optLabel(item.kind)}</small>
                 <button onClick={async () => { await supabase.from("user_interests").delete().eq("id", item.id); load(); }} aria-label={`${item.name} sil`}>
                   <Trash2 size={11} />
                 </button>

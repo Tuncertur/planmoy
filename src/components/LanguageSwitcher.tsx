@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useDismissDetails } from "../lib/useDismissDetails";
-import { SUPPORTED_LANGS, getActiveLang, setActiveLang, subscribeLang, type Lang } from "../lib/i18n";
+import { SUPPORTED_LANGS, getActiveLang, setActiveLang, subscribeLang, tt, type Lang } from "../lib/i18n";
 
 // Sağ üstte, tema butonunun yanında duran dil değiştirici. Etkin dil +
 // bayrağı gösterir, tıklanınca diğer diller açılır. 8 dilin metinleri:
@@ -30,11 +30,10 @@ export function LanguageSwitcher() {
         <span style={{ fontSize: 14 }}>{LANG_META[lang].flag}</span>
         <span>{LANG_META[lang].label}</span>
       </summary>
-      <div className="theme-menu" role="dialog" aria-label="Dil seçenekleri">
+      <div className="theme-menu" role="dialog" aria-label={tt({ tr: "Dil seçenekleri", en: "Language options" })}>
         <div className="theme-menu-head">
           <div>
-            <b>Dilini seç</b>
-            <small>Choose your language</small>
+            <b>{tt({ tr: "Dilini seç", en: "Choose your language" })}</b>
           </div>
         </div>
         <div className="theme-options">
