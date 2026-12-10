@@ -188,6 +188,7 @@ const t: Record<string, string> = {
  "No upcoming appointments": "Aucun rendez-vous à venir",
  "Fire points": "Points de feu",
  "No data yet": "Pas encore de données",
+ "No match info for today": "Pas d'info de match aujourd'hui",
  "Flow balance": "Équilibre du rythme",
  "Your flow score today": "Votre score de rythme aujourd'hui",
  "View tasks": "Voir les tâches",

@@ -57,11 +57,11 @@ export function CalendarScreen({ userId }: { userId: string }) {
           <p className="eyebrow blue-label">{tt({ tr: "Takvim yönetimi", en: "Calendar management" })}</p>
           <h2>{tt({ tr: "Haftalık görünüm", en: "Weekly view" })}</h2>
         </div>
-        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", minWidth: 0, maxWidth: "100%" }}>
           <button onClick={() => setWeekOffset((v) => v - 1)} aria-label="Önceki hafta" className="secondary-button" style={{ padding: 8 }}><ChevronLeft size={16} /></button>
           <button onClick={() => setWeekOffset((v) => v + 1)} aria-label="Sonraki hafta" className="secondary-button" style={{ padding: 8 }}><ChevronRight size={16} /></button>
           <button onClick={() => setWeekOffset(0)} className="secondary-button">{tt({ tr: "Bugün", en: "Today" })}</button>
-          <label className="business-search" style={{ display: "flex" }}>
+          <label className="business-search calendar-search" style={{ display: "flex", flex: "1 1 180px", minWidth: 0, maxWidth: "100%" }}>
             <Search size={14} />
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tt({ tr: "Randevu ara", en: "Search appointments" })} />
           </label>

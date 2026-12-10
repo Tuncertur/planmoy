@@ -325,7 +325,8 @@ html[data-theme="violet"] .mode-icon,html[data-theme="violet"] .stat-icon,html[d
 }
 html[data-theme="violet"] .stat-icon svg,html[data-theme="violet"] .mode-icon svg,html[data-theme="violet"] .tool-icon svg { width:22px !important; height:22px !important; }
 html[data-theme="violet"] .focus-envelope { width:27px !important; height:22px !important; background:#5eead4 !important; color:#0f3d38 !important; border-color:#3fd8c4 !important; box-shadow:none !important; }
-html[data-theme="violet"] .personal-main-grid { grid-template-columns: 1.05fr .95fr !important; }
+@media (min-width:801px){ html[data-theme="violet"] .personal-main-grid { grid-template-columns: 1.05fr .95fr !important; } }
+@media (max-width:800px){ html[data-theme="violet"] .personal-main-grid { grid-template-columns: 1fr !important; } }
 html[data-theme="violet"] .mode-switch { margin-bottom:24px !important; }
 html[data-theme="violet"] .quick-actions-personal { margin-top:24px !important; }
 html[data-theme="violet"] .recommendation-band { margin-top:24px !important; }
@@ -526,4 +527,14 @@ html .app-shell .assistant-page .assistant-kicker { color: #b15b19 !important; }
 }
 @media (max-width: 900px) {
   body.menu-open .theme-switcher.lang-switcher, body.menu-open .location-chip, body.menu-open .location-chip-panel { display: none !important; }
+}
+
+/* 09.12 iPhone: takvim araması koyu zeminde okunur; yazı rengi kutunun rengini izler. */
+.calendar-search input { color: inherit !important; }
+.calendar-search input::placeholder { color: currentColor; opacity: .7; }
+html[data-theme="violet"] .business-search { background:#fff !important; border-color:#d8d5f0 !important; color:#1a1a35 !important; box-shadow:none !important; }
+/* 09.12 Tuncer: telefonda açılan menü daha dar ve yarı saydam. */
+@media (max-width: 900px) {
+  .sidebar { max-width: 250px !important; }
+  html[data-theme="violet"] .sidebar { background: linear-gradient(165deg, rgba(42,111,168,.72), rgba(91,79,196,.72)) !important; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
 }

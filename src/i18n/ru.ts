@@ -188,6 +188,7 @@ const t: Record<string, string> = {
  "No upcoming appointments": "Ближайших записей нет",
  "Fire points": "Огненные очки",
  "No data yet": "Данных пока нет",
+ "No match info for today": "На сегодня нет информации о матчах",
  "Flow balance": "Баланс дня",
  "Your flow score today": "Ваш индекс дня сегодня",
  "View tasks": "Показать задачи",

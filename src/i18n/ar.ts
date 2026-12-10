@@ -188,6 +188,7 @@ const t: Record<string, string> = {
  "No upcoming appointments": "لا توجد مواعيد قادمة",
  "Fire points": "نقاط النار",
  "No data yet": "لا توجد بيانات بعد",
+ "No match info for today": "لا توجد معلومات مباريات لليوم",
  "Flow balance": "توازن المسار",
  "Your flow score today": "نتيجة مسارك اليوم",
  "View tasks": "عرض المهام",
