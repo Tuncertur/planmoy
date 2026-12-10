@@ -66,3 +66,9 @@ test("violet temada seçili dil satırı koyu zeminli; telefonda üst şerit ve 
 test("i18n tabloları geçerli kalır (dosya sayısı)", () => {
   assert.equal(readdirSync("src/i18n").length, 6);
 });
+
+test("bilinmeyen değer olduğu gibi döner (prototip anahtarları sözlük sayılmaz)", () => {
+  for (const f of ["src/lib/optionLabels.ts", "src/lib/taxonomyLabels.ts"]) {
+    assert.match(readFileSync(f, "utf8"), /Object\.prototype\.hasOwnProperty\.call\(\w+_LABELS, value\) \? tt\(/);
+  }
+});

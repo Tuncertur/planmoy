@@ -61,6 +61,5 @@ export const OPTION_LABELS: Record<string, Dict> = {
 };
 
 export function optLabel(value: string): string {
-  const d = OPTION_LABELS[value];
-  return d ? tt(d) : value;
+  return Object.prototype.hasOwnProperty.call(OPTION_LABELS, value) ? tt(OPTION_LABELS[value]) : value;
 }

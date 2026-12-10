@@ -277,6 +277,5 @@ export const TAXONOMY_LABELS: Record<string, Dict> = {
 };
 
 export function taxLabel(value: string): string {
-  const d = TAXONOMY_LABELS[value];
-  return d ? tt(d) : value;
+  return Object.prototype.hasOwnProperty.call(TAXONOMY_LABELS, value) ? tt(TAXONOMY_LABELS[value]) : value;
 }
