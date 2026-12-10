@@ -10,7 +10,7 @@ import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { getEntitlement } from "../_shared/cost-cap.ts";
 import { distanceInMeters, withUserDistance } from "../_shared/geo.ts";
-import { idemKeyFor, projectCapFromEnv, reservePaidApi, settlePaidApi } from "../_shared/paid-api.ts";
+import { discoverSearchCaps, idemKeyFor, projectCapFromEnv, reservePaidApi, settlePaidApi } from "../_shared/paid-api.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -77,9 +77,11 @@ serve(async (req) => {
   // paylaşımlı arama/fotoğraf önbelleği + kullanıcı-başı tavan + ücretsiz havuz (cost-cap.ts).
   // Ücretsiz planda yer başına 1 fotoğraf, ücretli planda 3.
   const { plan, period } = await getEntitlement(admin, user.id);
-  // Maliyet kararı: FREE için ücretli Google çağrısı YOK ($0). Free yalnızca daha önce önbelleklenmiş sonuçları görür.
+  // Fotoğraf (ücretli) yalnız ücretli planlarda. 10.12 Tuncer kararı: ücretsiz plan yeni bölgede SINIRLI arama yapabilir
+  // (discoverSearchCaps: kullanıcı başı ≈4 arama/ay, ücretsiz aramalar proje harcaması 50 $'da durur).
   const paidAllowed = plan !== "free";
   const projectCapUsd = projectCapFromEnv(Deno.env.get("PROJECT_MONTHLY_CAP_USD"));
+  const searchCaps = discoverSearchCaps(plan, projectCapUsd);
   const photosPerPlace = plan === "free" ? 1 : 3;
   const hasCoords = typeof latitude === "number" && typeof longitude === "number";
   const roundedLoc = hasCoords ? `${latitude.toFixed(2)},${longitude.toFixed(2)}` : (address ?? "").trim().toLocaleLowerCase("tr");
@@ -151,21 +153,16 @@ serve(async (req) => {
       // önbellek yoksa devam et
     }
 
-    if (!paidAllowed) {
-      capReached = true;
-      capReason = "free";
-      return [];
-    }
     // Text Search (Enterprise alan maskesi) ≈ $0.035/istek: rezerve et → çağır → gerçekleşenle mutabık kal / hatada iade et.
     const SEARCH_USD = 0.035;
     const searchRes = await reservePaidApi(admin, { period,
       userId: user.id, surface: "discover-search", amountUsd: SEARCH_USD, plan, countsQuery: false,
-      idemKey: idemKeyFor("discover-search", null, cacheKey, Date.now(), 60_000), projectCapUsd,
+      idemKey: idemKeyFor("discover-search", null, cacheKey, Date.now(), 60_000), ...searchCaps,
     });
     if (!searchRes.allowed) {
       if (searchRes.reason === "duplicate-request") return []; // aynı arama zaten sürüyor: çift ücret yok, limit mesajı da yok
       capReached = true;
-      capReason = searchRes.reason === "project-cap-reached" ? "pool" : "user";
+      capReason = searchRes.reason === "project-cap-reached" ? "pool" : plan === "free" ? "free" : "user";
       return [];
     }
 

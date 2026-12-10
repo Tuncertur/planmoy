@@ -19,7 +19,7 @@ export function CookieConsent() {
   return (
     <div
       role="dialog"
-      aria-label="Çerez bildirimi"
+      aria-label={tt({ tr: "Çerez bildirimi", en: "Cookie notice" })}
       style={{
         position: "fixed",
         bottom: 16,

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { optLabel } from "../lib/optionLabels";
 import { CalendarDays, Copy, MapPin, Plus, Sparkles } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { tt } from "../lib/i18n";
@@ -65,7 +66,7 @@ export function EventsScreen({ userId }: { userId: string }) {
         </label>
         <label>
           {tt({ tr: "Etkinlik türü", en: "Event type" })}
-          <select value={kind} onChange={(e) => setKind(e.target.value)}>{kinds.map((k) => <option key={k}>{k}</option>)}</select>
+          <select value={kind} onChange={(e) => setKind(e.target.value)}>{kinds.map((k) => <option key={k} value={k}>{optLabel(k)}</option>)}</select>
         </label>
         <label>
           {tt({ tr: "Konum", en: "Location" })}
@@ -88,7 +89,7 @@ export function EventsScreen({ userId }: { userId: string }) {
         )}
         {events.map((ev) => (
           <article key={ev.id} className="orbit-card p-4">
-            <p className="text-xs text-[var(--color-cyan-300)]">{ev.kind}</p>
+            <p className="text-xs text-[var(--color-cyan-300)]">{optLabel(ev.kind)}</p>
             <h3 className="mt-1 font-medium">{ev.title}</h3>
             <p className="text-xs text-[var(--color-mist-500)] flex items-center gap-1 mt-1"><MapPin size={11} /> {ev.location}</p>
             <p className="text-xs text-[var(--color-mist-500)] flex items-center gap-1 mt-1"><CalendarDays size={11} /> {new Date(ev.starts_at).toLocaleString("tr-TR")}</p>

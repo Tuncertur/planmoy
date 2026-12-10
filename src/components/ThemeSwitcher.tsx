@@ -1,17 +1,18 @@
 import { useEffect, useState } from "react";
+import { tt, type Dict } from "../lib/i18n";
 import { Check, Palette } from "lucide-react";
 import { safeGet, safeSet } from "../lib/safeStorage";
 import { useDismissDetails } from "../lib/useDismissDetails";
 
 export type Theme = "glass" | "violet" | "orbit" | "ocean" | "mono" | "sun" | "aurora";
-const themes: { id: Theme; label: string; note: string; swatches: string[] }[] = [
-  { id: "glass", label: "Glass", note: "Şeffaf, buzlu cam (varsayılan)", swatches: ["#16205a", "#8fe3ff", "#9a8cff"] },
-  { id: "ocean", label: "Ocean Clean", note: "Mavi ve beyaz", swatches: ["#f5faff", "#1769c2", "#61c6dc"] },
-  { id: "orbit", label: "Solar Orbit", note: "Derin uzay ve cyan", swatches: ["#081126", "#46c7e8", "#9185ff"] },
-  { id: "mono", label: "Mono Focus", note: "Siyah ve beyaz", swatches: ["#090909", "#ffffff", "#a4a4a4"] },
-  { id: "sun", label: "Sun Signal", note: "Sarı, lacivert ve beyaz", swatches: ["#fffbee", "#102a56", "#f2bd27"] },
-  { id: "aurora", label: "Aurora Calm", note: "Mor, mint ve gece", swatches: ["#10122b", "#9d8cff", "#5ee0bd"] },
-  { id: "violet", label: "Violet", note: "Mavi-mor gradyan", swatches: ["#2a6fa8", "#5b4fc4", "#5eead4"] },
+const themes: { id: Theme; label: string; note: Dict; swatches: string[] }[] = [
+  { id: "glass", label: "Glass", note: { tr: "Şeffaf, buzlu cam (varsayılan)", en: "Transparent frosted glass (default)" }, swatches: ["#16205a", "#8fe3ff", "#9a8cff"] },
+  { id: "ocean", label: "Ocean Clean", note: { tr: "Mavi ve beyaz", en: "Blue and white" }, swatches: ["#f5faff", "#1769c2", "#61c6dc"] },
+  { id: "orbit", label: "Solar Orbit", note: { tr: "Derin uzay ve cyan", en: "Deep space and cyan" }, swatches: ["#081126", "#46c7e8", "#9185ff"] },
+  { id: "mono", label: "Mono Focus", note: { tr: "Siyah ve beyaz", en: "Black and white" }, swatches: ["#090909", "#ffffff", "#a4a4a4"] },
+  { id: "sun", label: "Sun Signal", note: { tr: "Sarı, lacivert ve beyaz", en: "Yellow, navy and white" }, swatches: ["#fffbee", "#102a56", "#f2bd27"] },
+  { id: "aurora", label: "Aurora Calm", note: { tr: "Mor, mint ve gece", en: "Purple, mint and night" }, swatches: ["#10122b", "#9d8cff", "#5ee0bd"] },
+  { id: "violet", label: "Violet", note: { tr: "Mavi-mor gradyan", en: "Blue-purple gradient" }, swatches: ["#2a6fa8", "#5b4fc4", "#5eead4"] },
 ];
 
 // inline: telefonda menünün (sidebar) içinde gösterilir; sağ üstteki sabit tema
@@ -43,11 +44,11 @@ export function ThemeSwitcher({ inline = false }: { inline?: boolean }) {
         <span>Tema</span>
         <i style={{ background: current.swatches[1] }} />
       </summary>
-      <div className="theme-menu" role="dialog" aria-label="Görünüm temaları">
+      <div className="theme-menu" role="dialog" aria-label={tt({ tr: "Görünüm temaları", en: "Appearance themes" })}>
         <div className="theme-menu-head">
           <div>
-            <b>Görünümünü seç</b>
-            <small>Her sayfada kaydedilir</small>
+            <b>{tt({ tr: "Görünümünü seç", en: "Choose your look" })}</b>
+            <small>{tt({ tr: "Her sayfada kaydedilir", en: "Saved on every page" })}</small>
           </div>
         </div>
         <div className="theme-options">
@@ -60,7 +61,7 @@ export function ThemeSwitcher({ inline = false }: { inline?: boolean }) {
               </span>
               <span className="theme-copy">
                 <b>{item.label}</b>
-                <small>{item.note}</small>
+                <small>{tt(item.note)}</small>
               </span>
               {theme === item.id && <Check size={15} />}
             </button>

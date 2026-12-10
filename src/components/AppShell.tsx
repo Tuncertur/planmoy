@@ -36,7 +36,7 @@ export function AppShell({
 
         <div className="mt-6">{modeSwitcher}</div>
 
-        <nav className="mt-6 flex flex-1 flex-col gap-1" aria-label="Ana menü">
+        <nav className="mt-6 flex flex-1 flex-col gap-1" aria-label={tt({ tr: "Ana menü", en: "Main menu" })}>
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = item.id === activeId;

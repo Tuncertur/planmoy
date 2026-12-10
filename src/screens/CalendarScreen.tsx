@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
 import { supabase } from "../lib/supabase";
-import { tt } from "../lib/i18n";
+import { getActiveLang, tt } from "../lib/i18n";
 
 // FireVibe'ın gerçek src/routes/calendar.tsx dosyasından taşınmıştır.
 const rows = ["09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00"];
-const dayNames = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 
 export function CalendarScreen({ userId }: { userId: string }) {
   const [weekOffset, setWeekOffset] = useState(0);
@@ -38,17 +37,19 @@ export function CalendarScreen({ userId }: { userId: string }) {
     }
   }
 
+  const lang = getActiveLang();
   const days = useMemo(() => {
     const now = new Date();
     const monday = new Date(now);
     const day = monday.getDay() || 7;
     monday.setDate(monday.getDate() - day + 1 + weekOffset * 7);
-    return dayNames.map((name, i) => {
+    const fmt = new Intl.DateTimeFormat(getActiveLang(), { weekday: "short" });
+    return Array.from({ length: 7 }, (_, i) => {
       const date = new Date(monday);
       date.setDate(monday.getDate() + i);
-      return { name, number: date.getDate(), date };
+      return { name: fmt.format(date), number: date.getDate(), date };
     });
-  }, [weekOffset]);
+  }, [weekOffset, lang]);
 
   return (
     <div className="module-heading compact" style={{ marginBottom: 0 }}>
@@ -58,8 +59,8 @@ export function CalendarScreen({ userId }: { userId: string }) {
           <h2>{tt({ tr: "Haftalık görünüm", en: "Weekly view" })}</h2>
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", minWidth: 0, maxWidth: "100%" }}>
-          <button onClick={() => setWeekOffset((v) => v - 1)} aria-label="Önceki hafta" className="secondary-button" style={{ padding: 8 }}><ChevronLeft size={16} /></button>
-          <button onClick={() => setWeekOffset((v) => v + 1)} aria-label="Sonraki hafta" className="secondary-button" style={{ padding: 8 }}><ChevronRight size={16} /></button>
+          <button onClick={() => setWeekOffset((v) => v - 1)} aria-label={tt({ tr: "Önceki hafta", en: "Previous week" })} className="secondary-button" style={{ padding: 8 }}><ChevronLeft size={16} /></button>
+          <button onClick={() => setWeekOffset((v) => v + 1)} aria-label={tt({ tr: "Sonraki hafta", en: "Next week" })} className="secondary-button" style={{ padding: 8 }}><ChevronRight size={16} /></button>
           <button onClick={() => setWeekOffset(0)} className="secondary-button">{tt({ tr: "Bugün", en: "Today" })}</button>
           <label className="business-search calendar-search" style={{ display: "flex", flex: "1 1 180px", minWidth: 0, maxWidth: "100%" }}>
             <Search size={14} />

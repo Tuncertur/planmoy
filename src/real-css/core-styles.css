@@ -538,3 +538,29 @@ html[data-theme="violet"] .business-search { background:#fff !important; border-
   .sidebar { max-width: 250px !important; }
   html[data-theme="violet"] .sidebar { background: linear-gradient(165deg, rgba(42,111,168,.72), rgba(91,79,196,.72)) !important; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
 }
+
+/* 10.12 TestFlight geri bildirimi (Tuncer, IMG_1926–1939):
+   1) Kaydırınca sabit üst düğmeler (menü, konum, dil) sayfa başlıklarının üstüne biniyordu → telefonda
+      düğmelerin arkasına yarı saydam, bulanık bir üst şerit; içerik bu şeridin altından akar.
+   2) Açık menüde öğeler saat/çentik bölgesinin altına giriyordu → o bölge maskelenir.
+   3) Violet temada dil/tema panelinde seçili satır beyaz zemin + beyaz yazı idi → koyu zemin, okunur yazı.
+   4) Menüdeki tema düğmesi violet temada soluktu → belirgin zemin ve yazı. */
+@media (max-width: 900px) {
+  body:has(.app-shell)::before {
+    content: ""; position: fixed; z-index: 140; top: 0; left: 0; right: 0; pointer-events: none;
+    height: calc(env(safe-area-inset-top, 0px) + 60px);
+    background: rgba(16, 24, 48, .42);
+    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  }
+  html[data-theme="violet"] body:has(.app-shell)::before,
+  html[data-theme="ocean"] body:has(.app-shell)::before,
+  html[data-theme="sun"] body:has(.app-shell)::before { background: rgba(245, 244, 252, .72); }
+  body.menu-open::before { display: none; }
+  .sidebar {
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent env(safe-area-inset-top, 0px), #000 calc(env(safe-area-inset-top, 0px) + 10px));
+    mask-image: linear-gradient(to bottom, transparent 0, transparent env(safe-area-inset-top, 0px), #000 calc(env(safe-area-inset-top, 0px) + 10px));
+  }
+  html[data-theme="violet"] .theme-inline .theme-trigger { background: rgba(255,255,255,.92) !important; color: #1a1a35 !important; border-color: rgba(255,255,255,.95) !important; }
+}
+html[data-theme="violet"] .theme-options > button:hover,
+html[data-theme="violet"] .theme-options > button.selected { background: rgba(139,124,232,.32); border-color: #b3a9ed; color: #fff; }

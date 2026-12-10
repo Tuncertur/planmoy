@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CONSERVATIVE_RATES, DEFAULT_PROJECT_CAP_USD, PLAN_POLICY, geminiActualUsd, geminiReserveUsd, idemKeyFor, monthKey, policyFor, projectCapFromEnv, publicReason, ratesFromEnv, reservePaidApi, settlePaidApi } from "./paid-api.ts";
+import { CONSERVATIVE_RATES, DEFAULT_PROJECT_CAP_USD, FREE_DISCOVER_PROJECT_CAP_USD, FREE_DISCOVER_SEARCH_USER_CAP_USD, PLAN_POLICY, discoverSearchCaps, geminiActualUsd, geminiReserveUsd, idemKeyFor, monthKey, policyFor, projectCapFromEnv, publicReason, ratesFromEnv, reservePaidApi, settlePaidApi } from "./paid-api.ts";
 
 test("kesin plan kararları: Free $0/0 sorgu; Personal 200, Solo 500, Studio 1000", () => {
   assert.deepEqual(PLAN_POLICY.free, { userCapUsd: 0, textQueries: 0 });
@@ -107,4 +107,19 @@ test("kullanıcıya iç ayrıntı sızmaz", () => {
   assert.equal(publicReason("plan-has-no-paid-api"), "free-plan");
   assert.equal(publicReason("project-cap-reached"), "busy");
   assert.equal(publicReason("cost-check-failed"), "unavailable");
+});
+
+test("10.12: ücretsiz plan sınırlı mekân araması (≈4/ay, proje 50 $); ücretli plan politikası değişmez; AI/fotoğraf için Free hâlâ $0", async () => {
+  assert.deepEqual(discoverSearchCaps("free", 150), { userCapUsd: FREE_DISCOVER_SEARCH_USER_CAP_USD, projectCapUsd: FREE_DISCOVER_PROJECT_CAP_USD });
+  assert.deepEqual(discoverSearchCaps("bilinmeyen", 30), { userCapUsd: FREE_DISCOVER_SEARCH_USER_CAP_USD, projectCapUsd: 30 });
+  assert.deepEqual(discoverSearchCaps("personal", 150), { projectCapUsd: 150 });
+  assert.equal(Math.floor(FREE_DISCOVER_SEARCH_USER_CAP_USD / 0.035 + 1e-9), 4);
+  assert.deepEqual(PLAN_POLICY.free, { userCapUsd: 0, textQueries: 0 });
+  const calls: Record<string, unknown>[] = [];
+  const admin = { rpc: async (_fn: string, args: Record<string, unknown>) => { calls.push(args); return { data: { allowed: true, ledger_id: "L1" }, error: null }; } };
+  await reservePaidApi(admin, { userId: "u", surface: "discover-search", amountUsd: 0.035, plan: "free", countsQuery: false, ...discoverSearchCaps("free", 150) });
+  await reservePaidApi(admin, { userId: "u", surface: "discover-photos", amountUsd: 0.007, plan: "free", countsQuery: false, projectCapUsd: 150 });
+  assert.equal(calls[0].p_user_cap, FREE_DISCOVER_SEARCH_USER_CAP_USD);
+  assert.equal(calls[0].p_project_cap, 50);
+  assert.equal(calls[1].p_user_cap, 0);
 });

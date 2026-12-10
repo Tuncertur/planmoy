@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { taxLabel } from "../lib/taxonomyLabels";
 import { ArrowUpRight, Check, Search } from "lucide-react";
 import { taxonomy, type TaxonomyGroup } from "../lib/taxonomy";
 import { tt, ttf } from "../lib/i18n";
@@ -13,7 +14,7 @@ export function CategoriesScreen() {
   const [query, setQuery] = useState("");
   const group = (taxonomy[selected] ?? taxonomy["Zaman akışı"]) as TaxonomyGroup;
   const filtered = useMemo(
-    () => group.items.filter((item) => `${item.name} ${item.children.join(" ")}`.toLocaleLowerCase("tr").includes(query.toLocaleLowerCase("tr"))),
+    () => group.items.filter((item) => [item.name, ...item.children].map((x) => `${x} ${taxLabel(x)}`).join(" ").toLocaleLowerCase().includes(query.toLocaleLowerCase())),
     [group, query]
   );
   const total = group.items.reduce((sum, item) => sum + item.children.length, 0);
@@ -59,7 +60,7 @@ export function CategoriesScreen() {
               setQuery("");
             }}
           >
-            {name} <ArrowUpRight size={14} />
+            {taxLabel(name)} <ArrowUpRight size={14} />
           </button>
         ))}
       </div>
@@ -67,8 +68,8 @@ export function CategoriesScreen() {
       <section className="category-content">
         <div className="category-content-head">
           <div>
-            <p className="eyebrow orange">{selected}</p>
-            <h3>{group.title}</h3>
+            <p className="eyebrow orange">{taxLabel(selected)}</p>
+            <h3>{taxLabel(group.title)}</h3>
             <p>
               {group.items.length} {tt({ tr: "ana kategori", en: "main categories" })} · {total} {tt({ tr: "alt seçenek", en: "sub-options" })}
             </p>
@@ -86,11 +87,11 @@ export function CategoriesScreen() {
                 <span>0{index + 1}</span>
                 <Check size={15} />
               </div>
-              <h4>{item.name}</h4>
+              <h4>{taxLabel(item.name)}</h4>
               {item.children.length ? (
                 <div className="chip-list">
                   {item.children.map((child) => (
-                    <span key={child}>{child}</span>
+                    <span key={child}>{taxLabel(child)}</span>
                   ))}
                 </div>
               ) : (
