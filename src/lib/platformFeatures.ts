@@ -2,16 +2,27 @@
 // 10.12 (App Store ilk gönderim): 18+ tanışma/bağlantı profili ("Profil Paylaş" ve /profile/:token görüntüleme)
 // iOS uygulamasında KAPALI. Web ve Android'de değişmez. Sebep: Apple yaş anketinde "flört/tanışma" → 18+ ve
 // kullanıcı içeriği (Guideline 1.2) şartları; ilk iOS sürümü bu özellik olmadan gönderilir.
-type Cap = { isNativePlatform?: () => boolean; getPlatform?: () => string } | undefined;
+// Platform, pakete gömülü @capacitor/core'dan okunur (nativeAuth.ts ile aynı kaynak). Tespit hata verirse
+// özellik KAPALI kalır (fail-closed).
+import { Capacitor } from "@capacitor/core";
 
-export function isIosApp(cap: Cap = (globalThis as { Capacitor?: Cap }).Capacitor): boolean {
+type Cap = { isNativePlatform?: () => boolean; getPlatform?: () => string } | null | undefined;
+
+/** true: kesin iOS değil (web veya Android). Tespit edilemezse false. */
+function knownNotIos(cap: Cap): boolean {
   try {
-    return Boolean(cap?.isNativePlatform?.()) && cap?.getPlatform?.() === "ios";
+    if (!cap || typeof cap.getPlatform !== "function") return false;
+    const p = cap.getPlatform();
+    return p === "web" || p === "android";
   } catch {
     return false;
   }
 }
 
-export function datingProfileAvailable(cap?: Cap): boolean {
-  return !isIosApp(cap === undefined ? (globalThis as { Capacitor?: Cap }).Capacitor : cap);
+export function isIosApp(cap: Cap = Capacitor): boolean {
+  return !knownNotIos(cap);
+}
+
+export function datingProfileAvailable(cap: Cap = Capacitor): boolean {
+  return knownNotIos(cap);
 }
