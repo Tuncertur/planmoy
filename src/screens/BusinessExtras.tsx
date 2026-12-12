@@ -411,9 +411,9 @@ export function SupplyPanel() {
       <PageAction text="Tedarikçileri, kritik stokları ve siparişleri tek yerde yönet" label="Sipariş oluştur" onClick={() => notify("Sipariş taslağı oluşturuldu.")} icon={<ShoppingCart size={16} />} />
       <div className="business-module-grid">
         <article className="business-panel supply-panel">
-          <ModuleHeader icon={<Boxes />} eyebrow="TEDARİK ZİNCİRİ" title="Otomatik sipariş kontrolü" copy="Kritik seviyeye düşen ürünler için sipariş taslağı hazırlansın." />
+          <ModuleHeader icon={<Boxes />} eyebrow="TEDARİK ZİNCİRİ" title="Otomatik sipariş taslağı" copy="Kritik seviyeye düşen ürünler için sipariş taslağı hazırlansın." />
           <div className="switch-line">
-            <div><b>{bx("Otomatik siparişi aç")}</b><small>{bx("Şampuan stoğu 5 adede düştüğünde")}</small></div>
+            <div><b>{bx("Otomatik sipariş taslağını aç")}</b><small>{bx("Şampuan stoğu 5 adede düştüğünde")}</small></div>
             <button className={`fake-switch ${automatic ? "on" : ""}`} onClick={() => setAutomatic(!automatic)} aria-pressed={automatic}><span /></button>
           </div>
           <div className="supply-alert">
