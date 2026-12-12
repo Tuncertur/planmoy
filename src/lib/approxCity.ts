@@ -85,3 +85,19 @@ export function deviceTimeZone(): string | undefined {
     return undefined;
   }
 }
+
+function citySearchKey(value: string): string {
+  return value.trim().normalize("NFKC").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+}
+
+/** Cihazdaki sınırlı şehir dizini: harici API çağrısı yapmaz. */
+export function localCitySuggestions(query: string, lang: string): string[] {
+  const key = citySearchKey(query);
+  if (key.length < 3) return [];
+  const exact = CITIES.find((city) => city.n.some((name) => citySearchKey(name) === key));
+  if (exact) return [pick(exact.n, lang)];
+  return CITIES
+    .filter((city) => city.n.some((name) => citySearchKey(name).startsWith(key)))
+    .slice(0, 5)
+    .map((city) => pick(city.n, lang));
+}
