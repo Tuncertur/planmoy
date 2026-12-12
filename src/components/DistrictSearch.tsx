@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { MapPinned } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { useLocationSource } from "../lib/useLocationSource";
+import { localCitySuggestions } from "../lib/approxCity";
 import { getActiveLang, tt, ttf } from "../lib/i18n";
 
 export function DistrictSearch({ userId, wide = false, onDone }: { userId: string; wide?: boolean; onDone?: () => void }) {
@@ -26,10 +27,19 @@ export function DistrictSearch({ userId, wide = false, onDone }: { userId: strin
       ? tt({ tr: "Mevcut konum (GPS)", en: "Current location (GPS)" })
       : "";
 
+  const lang = getActiveLang();
+  const local = dirty ? localCitySuggestions(query, lang) : [];
+  const localMatch = local.length > 0;
+
   useEffect(() => {
     if (!dirty || query.trim().length < 3) {
       setResults([]);
       setStatus("idle");
+      return;
+    }
+    if (localMatch) {
+      setResults([]);
+      setStatus("done");
       return;
     }
     let cancelled = false;
@@ -38,7 +48,7 @@ export function DistrictSearch({ userId, wide = false, onDone }: { userId: strin
     setStatus("loading");
     const timer = setTimeout(() => {
       supabase.functions
-        .invoke("places-autocomplete", { body: { input: query.trim(), languageCode: getActiveLang() } })
+        .invoke("places-autocomplete", { body: { input: query.trim(), languageCode: lang } })
         .then(({ data }) => {
           if (cancelled) return;
           if (data?.ok) {
@@ -62,7 +72,7 @@ export function DistrictSearch({ userId, wide = false, onDone }: { userId: strin
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [query, dirty]);
+  }, [query, dirty, lang, localMatch]);
 
   async function choose(text: string) {
     location.setManualAddress(text);
@@ -88,6 +98,7 @@ export function DistrictSearch({ userId, wide = false, onDone }: { userId: strin
 
   const typed = query.trim();
   const showSearch = dirty && typed.length >= 3 && status !== "idle";
+  const visibleResults = localMatch ? local.map((text) => ({ text })) : results;
   const showGpsOption = !wide && location.activeSource === "manual";
   const showPanel = open && editing && (showSearch || showGpsOption);
 
@@ -96,6 +107,7 @@ export function DistrictSearch({ userId, wide = false, onDone }: { userId: strin
       <div style={{ display: "flex", alignItems: "center", gap: 8, height: wide ? 44 : 38, padding: "0 12px", borderRadius: 10, border: "1px solid var(--space-line, rgba(255,255,255,0.15))", background: "var(--space-panel, rgba(255,255,255,0.06))" }}>
         <MapPinned size={14} style={{ opacity: 0.6, flexShrink: 0 }} />
         <input
+          className={wide ? "district-search-mobile-input" : undefined}
           value={editing ? query : current}
           aria-label={tt({ tr: "Konum", en: "Location" })}
           onChange={(e) => {
@@ -123,7 +135,9 @@ export function DistrictSearch({ userId, wide = false, onDone }: { userId: strin
               setQuery("");
             }, 150);
           }}
-          onKeyDown={(e) => { if (e.key === "Enter" && dirty && query.trim().length >= 3) { e.preventDefault(); void choose(query.trim()); } }}
+          onKeyDown={(e) => { if (e.key === "Enter" && dirty && query.trim().length >= 3) { e.preventDefault();
+            if (local.length === 1) void choose(local[0]);
+            else if (!localMatch && status !== "loading") void choose(query.trim()); } }}
           enterKeyHint="done"
           autoComplete="off"
           placeholder={tt({ tr: "Şehir/bölge yaz…", en: "Type a city…" })}
@@ -141,7 +155,7 @@ export function DistrictSearch({ userId, wide = false, onDone }: { userId: strin
               {tt({ tr: "📍 Mevcut konumumu kullan (GPS)", en: "📍 Use my current location (GPS)" })}
             </button>
           )}
-          {showSearch && results.map((r, i) => (
+          {showSearch && visibleResults.map((r, i) => (
             <button
               key={i}
               onMouseDown={(e) => e.preventDefault()}
@@ -151,7 +165,7 @@ export function DistrictSearch({ userId, wide = false, onDone }: { userId: strin
               {r.text}
             </button>
           ))}
-          {showSearch && !results.some((r) => r.text.trim().toLocaleLowerCase() === typed.toLocaleLowerCase()) && (
+          {showSearch && !localMatch && status !== "loading" && !results.some((r) => r.text.trim().toLocaleLowerCase() === typed.toLocaleLowerCase()) && (
             <button
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => choose(typed)}
@@ -160,7 +174,7 @@ export function DistrictSearch({ userId, wide = false, onDone }: { userId: strin
               {ttf({ tr: "“{x}” konumunu kullan", en: "Use “{x}” as location" }, { x: typed })}
             </button>
           )}
-          {showSearch && status !== "done" && (
+          {showSearch && !localMatch && status !== "done" && (
             <p style={{ margin: 0, padding: "6px 14px 10px", fontSize: 12, opacity: 0.75 }}>
               {status === "loading"
                 ? tt({ tr: "Öneriler aranıyor…", en: "Looking for suggestions…" })

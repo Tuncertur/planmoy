@@ -39,6 +39,24 @@ export function LocationChip({ userId }: { userId: string }) {
     };
   }, [open]);
 
+  useEffect(() => {
+    const panel = panelRef.current;
+    const viewport = window.visualViewport;
+    if (!open || !panel || !viewport) return;
+    const fit = () => {
+      const top = panel.getBoundingClientRect().top;
+      panel.style.maxHeight = `${Math.max(0, viewport.height + viewport.offsetTop - top - 12)}px`;
+    };
+    fit();
+    viewport.addEventListener("resize", fit);
+    viewport.addEventListener("scroll", fit);
+    return () => {
+      viewport.removeEventListener("resize", fit);
+      viewport.removeEventListener("scroll", fit);
+      panel.style.removeProperty("max-height");
+    };
+  }, [open]);
+
   let label: string;
   let approx = false;
   if (location.activeSource === "manual") {
