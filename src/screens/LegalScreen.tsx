@@ -17,7 +17,7 @@ export function LegalScreen({ onBack }: { onBack: () => void }) {
       </header>
       <div className="legal-wrap">
         <h1>{tt({ tr: "Gizlilik Politikası ve KVKK Aydınlatma Metni", en: "Privacy Policy" })}</h1>
-        <p className="legal-updated">{tt({ tr: "Son güncelleme: 6 Aralık 2026", en: "Last updated: December 6, 2026" })}</p>
+        <p className="legal-updated">{tt({ tr: "Son güncelleme: 9 Aralık 2026", en: "Last updated: December 9, 2026" })}</p>
 
         <section className="legal-section">
           <ShieldCheck size={20} />
@@ -55,10 +55,10 @@ export function LegalScreen({ onBack }: { onBack: () => void }) {
               <li>{tt({ tr: "Kimlik ve iletişim verisi: e-posta adresi, (girilmişse) telefon numarası", en: "Identity & contact: email address, phone number if provided" })}</li>
               <li>{tt({ tr: "Hesap içeriği: görevler, notlar, randevular, gardırop kayıtları, ilgi alanları", en: "Account content: tasks, notes, appointments, wardrobe items, interests" })}</li>
               <li>{tt({ tr: "İşletme verisi (işletme hesabı açan kullanıcılar için): işletme adı, müşteri kayıtları, hizmetler", en: "Business data (for business accounts): business name, customer records, services" })}</li>
-              <li>{tt({ tr: "Konum verisi: yalnızca Keşfet özelliğini kullanırken, açık izninle, cihazından alınan anlık konum", en: "Location data: only when using Discover, with your explicit permission, real-time device location" })}</li>
+              <li>{tt({ tr: "Konum verisi: cihazında konum iznini verdiğinde cihazından alınan konum ya da kendi yazdığın şehir veya adres. Ana sayfadaki günün özeti, Keşfet ve otel, restoran, gezilecek yer listeleri için kullanılır; yazdığın şehir veya adres hesabında saklanır", en: "Location data: the location from your device when you grant the location permission, or a city or address you type yourself. It is used for today's highlights on the home screen, Discover, and the hotel, restaurant and places lists; a city or address you type is saved in your account" })}</li>
               <li>{tt({ tr: "İşlem güvenliği verisi: oturum açma zaman damgaları, IP tabanlı hız sınırlama kayıtları", en: "Security data: sign-in timestamps, IP-based rate-limit records" })}</li>
               <li>{tt({ tr: "Fotoğraflar: StyleSync'e yüklediğin gardırop fotoğrafları (isteğe bağlı)", en: "Photos: wardrobe photos you upload to StyleSync (optional)" })}</li>
-              <li>{tt({ tr: "İlaç hatırlatıcıları (özellik kaldırıldı): daha önce girdiğin kayıtlar artık kullanılmaz ve gösterilmez; silinene kadar yalnızca saklanır ve hesabını sildiğinde birlikte silinir", en: "Medication reminders (feature removed): records entered earlier are no longer used or shown; they are kept only until they are deleted and are deleted together with your account" })}</li>
+              <li>{tt({ tr: "İlaç hatırlatıcıları (özellik kaldırıldı): daha önce girilen kayıtlar sunucudan silindi; silme öncesinde alınan yedeklerdeki kopyalar en fazla 30 gün içinde temizlenir", en: "Medication reminders (feature removed): records entered earlier have been deleted from the server; copies in backups taken before the deletion are cleared within 30 days at most" })}</li>
               <li>{tt({ tr: "Giriş verisi: Google veya Apple ile giriş yaparsan bu sağlayıcının bizimle paylaştığı hesap kimliği ve e-posta adresi", en: "Sign-in data: if you sign in with Google or Apple, the account identifier and email address that provider shares with us" })}</li>
               <li>{tt({ tr: "Kullanım sayaçları: planının kullanım döneminde kullandığın AI sorgu sayısı", en: "Usage counters: the number of AI requests you have used in your plan's usage period" })}</li>
               <li>{tt({ tr: "Ödemeler: web'de ödemeyi Paddle alır; kart bilgilerini biz görmeyiz ve saklamayız. Bizde yalnızca plan ve abonelik durumun tutulur.", en: "Payments: on the web, payments are taken by Paddle; we do not see or store your card details. We keep only your plan and subscription status." })}</li>
@@ -111,7 +111,7 @@ export function LegalScreen({ onBack }: { onBack: () => void }) {
             </p>
             <ul style={{ margin: "8px 0 0", paddingLeft: 18, color: "#55738f", fontSize: 12, lineHeight: 1.8 }}>
               <li><strong>Supabase</strong> ({tt({ tr: "veritabanı ve kimlik doğrulama altyapısı, yurt dışı sunucu", en: "database & auth infrastructure, hosted abroad" })})</li>
-              <li><strong>Google Maps Places API</strong> ({tt({ tr: "yalnızca Keşfet'te konumunu paylaştığında", en: "only when you share your location in Discover" })})</li>
+              <li><strong>Google Maps Places API</strong> ({tt({ tr: "konumunla ya da yazdığın şehir veya adresle yakındaki yerler arandığında: ana sayfadaki günün özeti, Keşfet, otel, restoran ve gezilecek yer listeleri, şehir araması", en: "when nearby places are searched using your location or a city or address you type: today's highlights on the home screen, Discover, the hotel, restaurant and places lists, and city search" })})</li>
               <li><strong>Paddle</strong> ({tt({ tr: "web'de ödeme, fatura ve vergi (satıcı kuruluş)", en: "web payments, invoicing and taxes (Merchant of Record)" })})</li>
               <li><strong>Google, Apple</strong> ({tt({ tr: "yalnızca onlarla giriş yapmayı seçtiğinde", en: "only when you choose to sign in with them" })})</li>
               <li><strong>Netlify</strong> ({tt({ tr: "web sitesi barındırma", en: "website hosting" })})</li>
