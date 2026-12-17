@@ -26,6 +26,30 @@ export function discoverSearchCaps(plan: string, projectCapUsd: number): { userC
   if (policyFor(plan) === PLAN_POLICY.free) return { userCapUsd: FREE_DISCOVER_SEARCH_USER_CAP_USD, projectCapUsd: Math.min(projectCapUsd, FREE_DISCOVER_PROJECT_CAP_USD) };
   return { projectCapUsd };
 }
+/**
+ * 17.12 kök neden: reserve_paid_api kullanıcının dönemdeki TOPLAM tahmini maliyetini (eski AI kullanımı dahil) tavana karşı
+ * ölçüyordu; ücretsiz arama hakkı başka harcamalarla yenmiş oluyordu. Ücretsiz hak yalnız discover-search harcamasıyla
+ * ölçülsün diye tavan = (arama dışı harcama) + ücretsiz arama hakkı.
+ */
+export function freeSearchUserCap(periodTotalUsd: number, searchSpentUsd: number, freeCapUsd = FREE_DISCOVER_SEARCH_USER_CAP_USD): number {
+  const total = Number.isFinite(periodTotalUsd) && periodTotalUsd > 0 ? periodTotalUsd : 0;
+  const search = Number.isFinite(searchSpentUsd) && searchSpentUsd > 0 ? Math.min(searchSpentUsd, total) : 0;
+  return Math.round((total - search + freeCapUsd) * 1e6) / 1e6;
+}
+/** Önbellek anahtarı `kategori:enlem,boylam:hafta`. Tavan dolunca aynı hafta+kategoride en yakın (≤ maxKm) önbelleği seç. */
+export function nearestCacheKey(keys: string[], lat: number, lng: number, maxKm = 5): string | null {
+  let best: string | null = null;
+  let bestKm = Infinity;
+  for (const k of keys) {
+    const m = /^[^:]+:(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?):/.exec(k);
+    if (!m) continue;
+    const dLat = (Number(m[1]) - lat) * 111.32;
+    const dLng = (Number(m[2]) - lng) * 111.32 * Math.cos((lat * Math.PI) / 180);
+    const km = Math.hypot(dLat, dLng);
+    if (km <= maxKm && km < bestKm) { best = k; bestKm = km; }
+  }
+  return best;
+}
 export function projectCapFromEnv(v: string | undefined | null): number {
   const n = Number(v);
   return Number.isFinite(n) && n > 0 ? n : DEFAULT_PROJECT_CAP_USD;
