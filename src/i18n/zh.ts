@@ -585,6 +585,7 @@ const t: Record<string, string> = {
  "My current location": "我的当前位置",
  "Location saved. Suggestions will search within the radius.": "位置已保存。推荐将在设定半径内搜索。",
  "Location permission denied. You can type your city manually.": "位置权限被拒绝。你可以手动输入城市。",
+ "Could not get your location (permission may be off). You can type your city manually.": "无法获取你的位置（权限可能已关闭）。你可以手动输入城市。",
  "Add a city or location first.": "请先添加城市或位置。",
  "Location + time + interests were weighed together.": "已综合考虑位置、时间和兴趣。",
  "Location · time · curiosity": "位置 · 时间 · 好奇心",

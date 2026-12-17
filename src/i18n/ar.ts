@@ -585,6 +585,7 @@ const t: Record<string, string> = {
  "My current location": "موقعي الحالي",
  "Location saved. Suggestions will search within the radius.": "تم حفظ الموقع. ستبحث الاقتراحات ضمن النطاق المحدد.",
  "Location permission denied. You can type your city manually.": "تم رفض إذن الموقع. يمكنك كتابة مدينتك يدويًا.",
+ "Could not get your location (permission may be off). You can type your city manually.": "تعذر تحديد موقعك (قد يكون الإذن مغلقًا). يمكنك كتابة مدينتك يدويًا.",
  "Add a city or location first.": "أضف مدينة أو موقعًا أولًا.",
  "Location + time + interests were weighed together.": "تمت الموازنة بين الموقع والوقت والاهتمامات معًا.",
  "Location · time · curiosity": "الموقع · الوقت · الفضول",

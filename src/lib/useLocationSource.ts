@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "./supabase";
+import { konumAl } from "./konumAl";
 
 // Planmoy'daki TÜM konum bazlı özelliklerin TEK kaynağı burası.
 // GPS 12 saniyede yanıt vermezse zorla "error"a düşer (bazı
@@ -51,11 +52,6 @@ function notify() {
 
 function requestGps() {
   if (gpsTimeoutHandle) clearTimeout(gpsTimeoutHandle);
-  if (!navigator.geolocation) {
-    sharedGpsStatus = "error";
-    notify();
-    return;
-  }
   sharedGpsStatus = "locating";
   notify();
 
@@ -66,11 +62,11 @@ function requestGps() {
     }
   }, 12000);
 
-  navigator.geolocation.getCurrentPosition(
+  const started = konumAl(
     (pos) => {
       if (gpsTimeoutHandle) clearTimeout(gpsTimeoutHandle);
-      sharedLatitude = pos.coords.latitude;
-      sharedLongitude = pos.coords.longitude;
+      sharedLatitude = pos.latitude;
+      sharedLongitude = pos.longitude;
       sharedGpsStatus = "idle";
       notify();
     },
@@ -81,6 +77,11 @@ function requestGps() {
     },
     { enableHighAccuracy: false, maximumAge: 300000, timeout: 10000 }
   );
+  if (!started) {
+    if (gpsTimeoutHandle) clearTimeout(gpsTimeoutHandle);
+    sharedGpsStatus = "error";
+    notify();
+  }
 }
 
 export function useLocationSource(userId: string): LocationSource {

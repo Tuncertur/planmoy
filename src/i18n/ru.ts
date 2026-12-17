@@ -585,6 +585,7 @@ const t: Record<string, string> = {
  "My current location": "Моё текущее местоположение",
  "Location saved. Suggestions will search within the radius.": "Местоположение сохранено. Рекомендации будут искаться в заданном радиусе.",
  "Location permission denied. You can type your city manually.": "Доступ к местоположению запрещён. Вы можете ввести город вручную.",
+ "Could not get your location (permission may be off). You can type your city manually.": "Не удалось определить местоположение (возможно, доступ выключен). Вы можете ввести город вручную.",
  "Add a city or location first.": "Сначала добавьте город или местоположение.",
  "Location + time + interests were weighed together.": "Местоположение, время и интересы учтены вместе.",
  "Location · time · curiosity": "Место · время · любопытство",
