@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { konumAl } from "../lib/konumAl";
 import { optLabel } from "../lib/optionLabels";
 import { Compass, Heart, MapPin, Plus, Sparkles, Trash2, WandSparkles } from "lucide-react";
 import { supabase } from "../lib/supabase";
@@ -48,17 +49,14 @@ export function SpaceScreen({ userId }: { userId: string }) {
   }
 
   function locate() {
-    if (!navigator.geolocation) {
-      setMessage(tt({ tr: "Bu cihaz konum paylaşımını desteklemiyor.", en: "This device doesn't support location sharing." }));
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
+    const started = konumAl(
       () => {
         setLocation(tt({ tr: "Mevcut konumum", en: "My current location" }));
         setMessage(tt({ tr: "Konum kaydedildi. Öneriler yarıçap içinde aranacak.", en: "Location saved. Suggestions will search within the radius." }));
       },
-      () => setMessage(tt({ tr: "Konum izni verilmedi. Şehrini manuel yazabilirsin.", en: "Location permission denied. You can type your city manually." }))
+      () => setMessage(tt({ tr: "Konum alınamadı (izin kapalı olabilir). Şehrini manuel yazabilirsin.", en: "Could not get your location (permission may be off). You can type your city manually." }))
     );
+    if (!started) setMessage(tt({ tr: "Bu cihaz konum paylaşımını desteklemiyor.", en: "This device doesn't support location sharing." }));
   }
 
   async function suggest() {

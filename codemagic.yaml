@@ -39,6 +39,10 @@ workflows:
           rm -rf ios
           npx cap add ios --packagemanager Cocoapods
           npx cap sync ios
+          # Yalniz iPhone (App Store iPad ekran goruntusu zorunlulugu yok; iPad'de uyumluluk modunda calisir)
+          sed -i '' 's/TARGETED_DEVICE_FAMILY = "1,2";/TARGETED_DEVICE_FAMILY = 1;/g' ios/App/App.xcodeproj/project.pbxproj
+          PBX=ios/App/App.xcodeproj/project.pbxproj
+          if [ "$(grep -c 'TARGETED_DEVICE_FAMILY' $PBX)" = "0" ] || grep 'TARGETED_DEVICE_FAMILY' $PBX | grep -vq 'TARGETED_DEVICE_FAMILY = 1;'; then echo "cihaz ailesi yalniz iPhone degil"; exit 1; fi
 
       - name: Install CocoaPods dependencies
         script: |
