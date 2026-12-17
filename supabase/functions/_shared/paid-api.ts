@@ -19,7 +19,7 @@ export function policyFor(plan: string): { userCapUsd: number; textQueries: numb
 }
 // 10.12 Tuncer kararı: ücretsiz kullanıcı yeni bölgede SINIRLI canlı mekân araması yapabilir (yalnız discover-search;
 // fotoğraf ve AI ücretli kalır). Kullanıcı başı aylık tavan ≈ 4 arama; ücretsiz aramalar proje harcaması 50 $'ı geçince durur.
-export const FREE_DISCOVER_SEARCH_USER_CAP_USD = 0.14;
+export const FREE_DISCOVER_SEARCH_USER_CAP_USD = 0.5; // 17.12 Tuncer: 0,14 $ ana sayfanın tek açılışında bitiyordu (≈14 arama); ücretsiz havuz tavanı değişmedi
 export const FREE_DISCOVER_PROJECT_CAP_USD = 50;
 /** discover-search için kullanıcı ve proje tavanı. Ücretli planlarda plan politikası aynen geçerli. */
 export function discoverSearchCaps(plan: string, projectCapUsd: number): { userCapUsd?: number; projectCapUsd: number } {

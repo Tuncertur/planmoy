@@ -78,7 +78,7 @@ serve(async (req) => {
   // Ücretsiz planda yer başına 1 fotoğraf, ücretli planda 3.
   const { plan, period } = await getEntitlement(admin, user.id);
   // Fotoğraf (ücretli) yalnız ücretli planlarda. 10.12 Tuncer kararı: ücretsiz plan yeni bölgede SINIRLI arama yapabilir
-  // (discoverSearchCaps: kullanıcı başı ≈4 arama/ay, ücretsiz aramalar proje harcaması 50 $'da durur).
+  // (discoverSearchCaps: kullanıcı başı ≈14 arama/ay (17.12: 0,50 $), ücretsiz aramalar proje harcaması 50 $'da durur).
   const paidAllowed = plan !== "free";
   const projectCapUsd = projectCapFromEnv(Deno.env.get("PROJECT_MONTHLY_CAP_USD"));
   const searchCaps = discoverSearchCaps(plan, projectCapUsd);

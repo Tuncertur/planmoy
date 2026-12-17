@@ -109,11 +109,11 @@ test("kullanıcıya iç ayrıntı sızmaz", () => {
   assert.equal(publicReason("cost-check-failed"), "unavailable");
 });
 
-test("10.12: ücretsiz plan sınırlı mekân araması (≈4/ay, proje 50 $); ücretli plan politikası değişmez; AI/fotoğraf için Free hâlâ $0", async () => {
+test("10.12: ücretsiz plan sınırlı mekân araması (≈14/ay (17.12), proje 50 $); ücretli plan politikası değişmez; AI/fotoğraf için Free hâlâ $0", async () => {
   assert.deepEqual(discoverSearchCaps("free", 150), { userCapUsd: FREE_DISCOVER_SEARCH_USER_CAP_USD, projectCapUsd: FREE_DISCOVER_PROJECT_CAP_USD });
   assert.deepEqual(discoverSearchCaps("bilinmeyen", 30), { userCapUsd: FREE_DISCOVER_SEARCH_USER_CAP_USD, projectCapUsd: 30 });
   assert.deepEqual(discoverSearchCaps("personal", 150), { projectCapUsd: 150 });
-  assert.equal(Math.floor(FREE_DISCOVER_SEARCH_USER_CAP_USD / 0.035 + 1e-9), 4);
+  assert.equal(Math.floor(FREE_DISCOVER_SEARCH_USER_CAP_USD / 0.035 + 1e-9), 14); // 17.12: ana sayfa tek açılışta 3 kategori arar
   assert.deepEqual(PLAN_POLICY.free, { userCapUsd: 0, textQueries: 0 });
   const calls: Record<string, unknown>[] = [];
   const admin = { rpc: async (_fn: string, args: Record<string, unknown>) => { calls.push(args); return { data: { allowed: true, ledger_id: "L1" }, error: null }; } };
