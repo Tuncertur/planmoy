@@ -5,11 +5,21 @@ set -u
 APP="$1"; OUT="$2"; BUNDLE="com.planmoy.app"; mkdir -p "$OUT"
 INTERVAL=20; VIEWS=8
 # 6.9" (1320x2868) ve 6.5" (1284x2778) cihaz adaylari; yoksa o boyut RAPORLANIR (uydurulmaz)
-declare -A WANT=( ["6.9"]="iPhone 1[67] Pro Max|iPhone 1[5] Plus|iPhone 1[67] Plus" ["6.5"]="iPhone 1[1] Pro Max|iPhone XS Max|iPhone 11 Pro Max" )
+# macOS /bin/bash 3.2'de "declare -A" yok (17.12 kök neden: liste hep bos donuyordu) -> duz islev
+want() { case "$1" in 6.9) echo "iPhone 1[5-7] Pro Max|iPhone 1[5-7] Plus";; 6.5) echo "iPhone 1[1] Pro Max|iPhone XS Max";; esac; }
 for SIZE in 6.9 6.5; do
-  NAME=$(xcrun simctl list devices available | sed 's/^ *//' | grep -E "^(${WANT[$SIZE]}) \(" | head -1 | sed 's/ (.*//')
-  if [ -z "$NAME" ]; then echo "NOT AVAILABLE: $SIZE\" cihazi bu Xcode'da yok"; echo "yok" > "$OUT/_${SIZE}-cihaz-yok.txt"; continue; fi
-  UDID=$(xcrun simctl list devices available | grep -F "$NAME (" | head -1 | grep -oE '[0-9A-F]{8}-([0-9A-F]{4}-){3}[0-9A-F]{12}')
+  NAME=$(xcrun simctl list devices available | sed 's/^ *//' | grep -E "^($(want $SIZE)) \(" | head -1 | sed 's/ (.*//')
+  UDID=""
+  if [ -n "$NAME" ]; then
+    UDID=$(xcrun simctl list devices available | grep -F "$NAME (" | head -1 | grep -oE '[0-9A-F]{8}-([0-9A-F]{4}-){3}[0-9A-F]{12}')
+  else
+    # Hazir cihaz yoksa: bu Xcode'un bildigi uygun cihaz TURUNDEN en yeni iOS calisma ortamiyla olustur (17.12: Codemagic'te liste bos geldi)
+    RT=$(xcrun simctl list runtimes available | grep -oE 'com\.apple\.CoreSimulator\.SimRuntime\.iOS-[0-9-]+' | tail -1)
+    DT=$(xcrun simctl list devicetypes | sed 's/^ *//' | grep -E "^($(want $SIZE)) \(" | tail -1 | grep -oE 'com\.apple\.CoreSimulator\.SimDeviceType\.[A-Za-z0-9-]+')
+    [ -n "$RT" ] && [ -n "$DT" ] && NAME=$(xcrun simctl list devicetypes | grep -F "$DT" | sed 's/^ *//; s/ (.*//') && UDID=$(xcrun simctl create "PM-$SIZE" "$DT" "$RT" 2>/dev/null)
+    echo "olusturuldu: $SIZE -> ${NAME:-?} / ${RT:-runtime yok}"
+  fi
+  if [ -z "$UDID" ]; then echo "NOT AVAILABLE: $SIZE\" cihazi bu Xcode'da yok"; echo "yok" > "$OUT/_${SIZE}-cihaz-yok.txt"; { xcrun simctl list runtimes; xcrun simctl list devicetypes | grep -i iphone; } > "$OUT/_${SIZE}-liste.txt" 2>&1; continue; fi
   echo "== $SIZE\" -> $NAME ($UDID)"
   xcrun simctl boot "$UDID" 2>/dev/null; xcrun simctl bootstatus "$UDID" -b >/dev/null 2>&1
   xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 2>/dev/null
