@@ -6,7 +6,7 @@ APP="$1"; OUT="$2"; BUNDLE="com.planmoy.app"; mkdir -p "$OUT"
 INTERVAL=20; VIEWS=8
 # 6.9" (1320x2868) ve 6.5" (1284x2778) cihaz adaylari; yoksa o boyut RAPORLANIR (uydurulmaz)
 # macOS /bin/bash 3.2'de "declare -A" yok (17.12 kök neden: liste hep bos donuyordu) -> duz islev
-want() { case "$1" in 6.9) echo "iPhone 1[5-7] Pro Max|iPhone 1[5-7] Plus";; 6.5) echo "iPhone 1[1] Pro Max|iPhone XS Max";; esac; }
+want() { case "$1" in 6.9) echo "iPhone 1[6-7] Pro Max";; 6.5) echo "iPhone 1[1] Pro Max|iPhone XS Max";; esac; }
 for SIZE in 6.9 6.5; do
   NAME=$(xcrun simctl list devices available | sed 's/^ *//' | grep -E "^($(want $SIZE)) \(" | head -1 | sed 's/ (.*//')
   UDID=""
@@ -17,7 +17,7 @@ for SIZE in 6.9 6.5; do
     RT=$(xcrun simctl list runtimes available | grep -oE 'com\.apple\.CoreSimulator\.SimRuntime\.iOS-[0-9-]+' | tail -1)
     DT=$(xcrun simctl list devicetypes | sed 's/^ *//' | grep -E "^($(want $SIZE)) \(" | tail -1 | grep -oE 'com\.apple\.CoreSimulator\.SimDeviceType\.[A-Za-z0-9-]+')
     [ -n "$RT" ] && [ -n "$DT" ] && NAME=$(xcrun simctl list devicetypes | grep -F "$DT" | sed 's/^ *//; s/ (.*//') && UDID=$(xcrun simctl create "PM-$SIZE" "$DT" "$RT" 2>/dev/null)
-    echo "olusturuldu: $SIZE -> ${NAME:-?} / ${RT:-runtime yok}"
+    if [ -n "${UDID:-}" ]; then echo "olusturuldu: $SIZE -> $NAME / $RT"; else echo "olusturulamadi: $SIZE (${DT:-cihaz turu yok} / ${RT:-runtime yok})"; fi
   fi
   if [ -z "$UDID" ]; then echo "NOT AVAILABLE: $SIZE\" cihazi bu Xcode'da yok"; echo "yok" > "$OUT/_${SIZE}-cihaz-yok.txt"; { xcrun simctl list runtimes; xcrun simctl list devicetypes | grep -i iphone; } > "$OUT/_${SIZE}-liste.txt" 2>&1; continue; fi
   echo "== $SIZE\" -> $NAME ($UDID)"

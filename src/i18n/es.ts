@@ -585,6 +585,7 @@ const t: Record<string, string> = {
  "My current location": "Mi ubicación actual",
  "Location saved. Suggestions will search within the radius.": "Ubicación guardada. Las sugerencias buscarán dentro del radio.",
  "Location permission denied. You can type your city manually.": "Permiso de ubicación denegado. Puedes escribir tu ciudad manualmente.",
+ "Could not get your location (permission may be off). You can type your city manually.": "No se pudo obtener tu ubicación (puede que el permiso esté desactivado). Puedes escribir tu ciudad manualmente.",
  "Add a city or location first.": "Añade primero una ciudad o ubicación.",
  "Location + time + interests were weighed together.": "Se valoraron juntos la ubicación, el tiempo y los intereses.",
  "Location · time · curiosity": "Ubicación · tiempo · curiosidad",

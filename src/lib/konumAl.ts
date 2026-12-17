@@ -12,9 +12,11 @@ export type Konum = { latitude: number; longitude: number };
 type Opts = { enableHighAccuracy?: boolean; maximumAge?: number; timeout?: number };
 
 /** Konum okunamıyorsa (destek yok) false döner; aksi halde sonuç ok/fail ile gelir. */
-export function konumAl(ok: (k: Konum) => void, fail: () => void, opts: Opts = {}, ios: boolean = iosUygulama()): boolean {
+type Yukleyici = () => Promise<{ Geolocation: { getCurrentPosition: (o: Opts) => Promise<{ coords: Konum }> } }>;
+const yerelYukle: Yukleyici = () => import("@capacitor/geolocation");
+export function konumAl(ok: (k: Konum) => void, fail: () => void, opts: Opts = {}, ios: boolean = iosUygulama(), yukle: Yukleyici = yerelYukle): boolean {
   if (ios) {
-    import("@capacitor/geolocation")
+    yukle()
       .then(({ Geolocation }) => Geolocation.getCurrentPosition({ enableHighAccuracy: !!opts.enableHighAccuracy, maximumAge: opts.maximumAge, timeout: opts.timeout }))
       .then((p) => ok({ latitude: p.coords.latitude, longitude: p.coords.longitude }), () => fail());
     return true;
