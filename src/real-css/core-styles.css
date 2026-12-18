@@ -564,3 +564,27 @@ html[data-theme="violet"] .business-search { background:#fff !important; border-
 }
 html[data-theme="violet"] .theme-options > button:hover,
 html[data-theme="violet"] .theme-options > button.selected { background: rgba(139,124,232,.32); border-color: #b3a9ed; color: #fff; }
+
+/* LocationChip is portalled to body; use explicit paired colors independent of theme. */
+.location-chip-panel .district-search input.district-search-mobile-input {
+  background: #fff !important;
+  color: #17243b !important;
+  -webkit-text-fill-color: #17243b;
+  caret-color: #17243b;
+  font-size: 16px;
+  padding-inline: 8px;
+  border-radius: 6px;
+}
+.location-chip-panel .district-search input.district-search-mobile-input::placeholder {
+  color: #536078;
+  -webkit-text-fill-color: #536078;
+  opacity: 1;
+}
+
+@media (max-width: 900px) {
+  .location-chip-panel {
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 68px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}

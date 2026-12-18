@@ -10,7 +10,7 @@ import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { getEntitlement } from "../_shared/cost-cap.ts";
 import { distanceInMeters, withUserDistance } from "../_shared/geo.ts";
-import { discoverSearchCaps, idemKeyFor, projectCapFromEnv, reservePaidApi, settlePaidApi } from "../_shared/paid-api.ts";
+import { discoverSearchCaps, freeSearchUserCap, idemKeyFor, monthKey, nearestCacheKey, projectCapFromEnv, reservePaidApi, settlePaidApi } from "../_shared/paid-api.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -78,10 +78,25 @@ serve(async (req) => {
   // Ücretsiz planda yer başına 1 fotoğraf, ücretli planda 3.
   const { plan, period } = await getEntitlement(admin, user.id);
   // Fotoğraf (ücretli) yalnız ücretli planlarda. 10.12 Tuncer kararı: ücretsiz plan yeni bölgede SINIRLI arama yapabilir
-  // (discoverSearchCaps: kullanıcı başı ≈4 arama/ay, ücretsiz aramalar proje harcaması 50 $'da durur).
+  // (discoverSearchCaps: kullanıcı başı ≈14 arama/ay (17.12: 0,50 $), ücretsiz aramalar proje harcaması 50 $'da durur).
   const paidAllowed = plan !== "free";
   const projectCapUsd = projectCapFromEnv(Deno.env.get("PROJECT_MONTHLY_CAP_USD"));
   const searchCaps = discoverSearchCaps(plan, projectCapUsd);
+  // 17.12: ücretsiz arama hakkı yalnız discover-search harcamasıyla ölçülür (eski AI maliyeti hakkı yemesin).
+  if (searchCaps.userCapUsd !== undefined) {
+    try {
+      const periodKey = period ?? monthKey();
+      const [{ data: usage }, { data: rows }] = await Promise.all([
+        admin.from("user_usage_cost").select("estimated_cost_usd").eq("user_id", user.id).eq("month", periodKey).maybeSingle(),
+        admin.from("paid_api_ledger").select("reserved_usd, actual_usd").eq("user_id", user.id).eq("period", periodKey)
+          .eq("surface", "discover-search").neq("status", "refunded"),
+      ]);
+      const searchSpent = (rows ?? []).reduce((a: number, r: any) => a + Number(r.actual_usd ?? r.reserved_usd ?? 0), 0);
+      searchCaps.userCapUsd = freeSearchUserCap(Number(usage?.estimated_cost_usd ?? 0), searchSpent, searchCaps.userCapUsd);
+    } catch {
+      // okunamazsa varsayılan (ihtiyatlı) tavan kalır
+    }
+  }
   const photosPerPlace = plan === "free" ? 1 : 3;
   const hasCoords = typeof latitude === "number" && typeof longitude === "number";
   const roundedLoc = hasCoords ? `${latitude.toFixed(2)},${longitude.toFixed(2)}` : (address ?? "").trim().toLocaleLowerCase("tr");
@@ -161,6 +176,17 @@ serve(async (req) => {
     });
     if (!searchRes.allowed) {
       if (searchRes.reason === "duplicate-request") return []; // aynı arama zaten sürüyor: çift ücret yok, limit mesajı da yok
+      // Tavan dolu: aynı hafta+kategoride ≤5 km içindeki paylaşımlı önbellek varsa onu göster (ek ücret yok).
+      if (hasCoords) {
+        try {
+          const { data: near } = await admin.from("places_search_cache").select("cache_key, results").like("cache_key", `${cat}:%:${weekKey}`).limit(200);
+          const key = nearestCacheKey((near ?? []).map((r: any) => r.cache_key), latitude, longitude);
+          const hit = key ? (near ?? []).find((r: any) => r.cache_key === key) : null;
+          if (hit && Array.isArray(hit.results) && hit.results.length > 0) return withUserDistance(hit.results as any[], latitude, longitude);
+        } catch {
+          // yoksay
+        }
+      }
       capReached = true;
       capReason = searchRes.reason === "project-cap-reached" ? "pool" : plan === "free" ? "free" : "user";
       return [];
