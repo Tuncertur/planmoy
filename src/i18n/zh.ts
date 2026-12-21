@@ -761,6 +761,7 @@ const t: Record<string, string> = {
   "Previous week": "上一周",
   "Next week": "下一周",
   "How will you use it?": "你将如何使用？",
-  "Everyday plan": "日常计划"
+  "Everyday plan": "日常计划",
+  "There's no saved list for this location yet. Tap Refresh to search; it counts toward your monthly searches.": "此位置还没有已保存的列表。点击“刷新”进行搜索；这将计入你每月的搜索次数。"
 };
 export default t;

@@ -761,6 +761,7 @@ const t: Record<string, string> = {
   "Previous week": "Vorherige Woche",
   "Next week": "Nächste Woche",
   "How will you use it?": "Wie wirst du es nutzen?",
-  "Everyday plan": "Alltagsplan"
+  "Everyday plan": "Alltagsplan",
+  "There's no saved list for this location yet. Tap Refresh to search; it counts toward your monthly searches.": "Für diesen Ort gibt es noch keine gespeicherte Liste. Tippe auf „Aktualisieren“, um zu suchen; das zählt zu deinen monatlichen Suchen."
 };
 export default t;

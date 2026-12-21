@@ -56,11 +56,14 @@ test("restoran önbellekte, otel boş ve kota dolu → Oteller kota durumunu gö
 });
 
 test("useTravelData bu durum kurallarını kullanır, oturum değişince yeniden yükleyebilir", () => {
+  // 21.12: yükleme mantığı travelDataStore.ts'e taşındı; useTravelData onu kullanır.
   const s = readFileSync("src/lib/useTravelData.ts", "utf8");
-  assert.match(s, /from "\.\/travelDataState"/);
-  assert.match(s, /shouldAutoFetch\(/);
-  assert.match(s, /markFetchFinished\(/);
+  const st = readFileSync("src/lib/travelDataStore.ts", "utf8");
+  assert.match(st, /from "\.\/travelDataState(\.ts)?"/);
+  assert.match(st, /shouldAutoFetch\(/);
+  assert.match(st, /markFetchFinished\(/);
   assert.match(s, /statusForCategory\(category/);
   // Kullanıcı/oturum değişiminde hata işareti de temizlenir ve otomatik yükleme yeniden çalışabilir.
-  assert.match(s, /resetTravelDataForUserChange\(\) \{[\s\S]*?initialFetchState\(\)[\s\S]*?generation\+\+/);
+  assert.match(s, /resetTravelDataForUserChange\(\) \{[\s\S]*?store\.reset\(\)/);
+  assert.match(st, /reset\(\) \{[\s\S]*?initialFetchState\(\)[\s\S]*?generation\+\+/);
 });

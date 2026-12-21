@@ -114,6 +114,12 @@ export function TravelPlacesScreen({ userId, category, title }: { userId: string
           <p>{capMessage(capReason)}</p>
         </div>
       )}
+      {status === "search-needed" && (
+        <div className="orbit-card flex items-start gap-3 p-4 text-sm">
+          <Info size={18} className="mt-0.5 shrink-0 text-[var(--color-gold-400)]" />
+          <p>{tt({ tr: "Bu konum için kayıtlı liste yok. Aramak için 'Yenile'ye bas; arama aylık arama hakkından düşer.", en: "There's no saved list for this location yet. Tap Refresh to search; it counts toward your monthly searches." })}</p>
+        </div>
+      )}
       {status === "error" && (
         <div className="orbit-card flex items-start gap-3 p-4 text-sm">
           <Info size={18} className="mt-0.5 shrink-0 text-[var(--color-gold-400)]" />

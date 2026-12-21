@@ -71,7 +71,12 @@ serve(async (req) => {
     return new Response(JSON.stringify({ ok: false, reason: "missing-key", places: [], groups: {} }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
   }
 
-  const { latitude, longitude, address, category, categories, languageCode } = await req.json();
+  const body = await req.json();
+  const { latitude, longitude, address, category, categories, languageCode } = body;
+  // 21.12 (PR #56, Merkez iş emri): istemcinin otomatik akışı (açılış, şehir/oturum değişimi) cacheOnly
+  // gönderir → yalnız paylaşımlı önbellek okunur, ücretli arama ve fotoğraf indirme yapılmaz.
+  // Bayrağı göndermeyen eski istemciler eski davranışla (kota içinde arama) çalışır.
+  const cacheOnly = body.cacheOnly === true;
   const radius = radiusForToday();
   // Ücretsiz plan da canlı sonuç ve fotoğraf görür (kullanıcı kararı); maliyet kontrolü:
   // paylaşımlı arama/fotoğraf önbelleği + kullanıcı-başı tavan + ücretsiz havuz (cost-cap.ts).
@@ -151,6 +156,21 @@ serve(async (req) => {
 
   let capReached = false;
   let capReason: string | undefined;
+  const searchNeeded: string[] = [];
+
+  // Aynı hafta+kategoride ≤5 km içindeki paylaşımlı önbellek (ek ücret yok).
+  async function nearestCached(cat: string, weekKey: string): Promise<any[] | null> {
+    if (!hasCoords) return null;
+    try {
+      const { data: near } = await admin.from("places_search_cache").select("cache_key, results").like("cache_key", `${cat}:%:${weekKey}`).limit(200);
+      const key = nearestCacheKey((near ?? []).map((r: any) => r.cache_key), latitude, longitude);
+      const hit = key ? (near ?? []).find((r: any) => r.cache_key === key) : null;
+      if (hit && Array.isArray(hit.results) && hit.results.length > 0) return withUserDistance(hit.results as any[], latitude, longitude);
+    } catch {
+      // yoksay
+    }
+    return null;
+  }
 
   async function fetchOne(cat: string) {
     const now = new Date();
@@ -168,6 +188,14 @@ serve(async (req) => {
       // önbellek yoksa devam et
     }
 
+    // Otomatik akış: önbellekte yoksa ücretli arama yapılmaz; istemci "aramak için Yenile" gösterir.
+    if (cacheOnly) {
+      const near = await nearestCached(cat, weekKey);
+      if (near) return near;
+      searchNeeded.push(cat);
+      return [];
+    }
+
     // Text Search (Enterprise alan maskesi) ≈ $0.035/istek: rezerve et → çağır → gerçekleşenle mutabık kal / hatada iade et.
     const SEARCH_USD = 0.035;
     const searchRes = await reservePaidApi(admin, { period,
@@ -177,16 +205,8 @@ serve(async (req) => {
     if (!searchRes.allowed) {
       if (searchRes.reason === "duplicate-request") return []; // aynı arama zaten sürüyor: çift ücret yok, limit mesajı da yok
       // Tavan dolu: aynı hafta+kategoride ≤5 km içindeki paylaşımlı önbellek varsa onu göster (ek ücret yok).
-      if (hasCoords) {
-        try {
-          const { data: near } = await admin.from("places_search_cache").select("cache_key, results").like("cache_key", `${cat}:%:${weekKey}`).limit(200);
-          const key = nearestCacheKey((near ?? []).map((r: any) => r.cache_key), latitude, longitude);
-          const hit = key ? (near ?? []).find((r: any) => r.cache_key === key) : null;
-          if (hit && Array.isArray(hit.results) && hit.results.length > 0) return withUserDistance(hit.results as any[], latitude, longitude);
-        } catch {
-          // yoksay
-        }
-      }
+      const near = await nearestCached(cat, weekKey);
+      if (near) return near;
       capReached = true;
       capReason = searchRes.reason === "project-cap-reached" ? "pool" : plan === "free" ? "free" : "user";
       return [];
@@ -266,9 +286,9 @@ serve(async (req) => {
     for (const cat of categories) {
       groups[cat] = await fetchOne(cat);
     }
-    return new Response(JSON.stringify({ ok: true, radiusKm: radius / 1000, groups, capReached, capReason }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    return new Response(JSON.stringify({ ok: true, radiusKm: radius / 1000, groups, capReached, capReason, searchNeeded }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
   }
 
   const places = await fetchOne(category ?? "places");
-  return new Response(JSON.stringify({ ok: true, radiusKm: radius / 1000, places, capReached, capReason }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  return new Response(JSON.stringify({ ok: true, radiusKm: radius / 1000, places, capReached, capReason, searchNeeded }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
 });
