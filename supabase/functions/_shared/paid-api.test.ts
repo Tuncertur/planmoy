@@ -17,6 +17,8 @@ test("proje tavanı: geçersiz/negatif/boş → varsayılan; geçerli → o değ
   assert.equal(projectCapFromEnv("-5"), DEFAULT_PROJECT_CAP_USD);
   assert.equal(projectCapFromEnv("0"), DEFAULT_PROJECT_CAP_USD);
   assert.equal(projectCapFromEnv("250"), 250);
+  // 21.12 Tuncer: sunucu ayarı yoksa tüm ücretli dış çağrılar ayda 100 $'da durur.
+  assert.equal(DEFAULT_PROJECT_CAP_USD, 100);
 });
 
 test("ay anahtarı UTC; ay sınırında değişir", () => {

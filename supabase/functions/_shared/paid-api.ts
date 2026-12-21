@@ -12,7 +12,7 @@ export const PLAN_POLICY: Record<Plan, { userCapUsd: number; textQueries: number
   solo: { userCapUsd: 0.6 + 0.4, textQueries: 500 },
   studio: { userCapUsd: 1.2 + 1.5, textQueries: 1000 },
 };
-export const DEFAULT_PROJECT_CAP_USD = 150; // ortam değişkeni PROJECT_MONTHLY_CAP_USD ile değiştirilir
+export const DEFAULT_PROJECT_CAP_USD = 100; // 21.12 Tuncer: 150 → 100 $. Ortam değişkeni PROJECT_MONTHLY_CAP_USD ile değiştirilir
 
 export function policyFor(plan: string): { userCapUsd: number; textQueries: number } {
   return PLAN_POLICY[(plan as Plan) in PLAN_POLICY ? (plan as Plan) : "free"];

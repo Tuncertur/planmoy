@@ -61,7 +61,7 @@ if __name__=="__main__":
     per_user = sum(MIX[p]*CAP[p] for p in MIX)
     print(f"\n== YÜK: ücretli abone sayısına göre en kötü aylık API harcaması (karışım %70/%25/%5; ortalama tavan ${per_user:.3f}) ==")
     for n in (100, 1000, 10000):
-        print(f"{n:6} ücretli abone: en kötü API ${n*per_user:9.2f}/ay;  proje tavanı $150 bu yükün {150/(n*per_user)*100:5.1f}%'i")
+        print(f"{n:6} ücretli abone: en kötü API ${n*per_user:9.2f}/ay;  proje tavanı $100 bu yükün {100/(n*per_user)*100:5.1f}%'i")
     # ---- Kendi doğrulama: referans tablo (kullanıcının verdiği değerler) ----
     exp={"Personal":(53.92,73.52,5.98,24,43.57),"Solo":(89.98,122.70,9.98,60,118.34),"Studio":(234.25,319.43,25.98,120,501.34)}
     bad=0
