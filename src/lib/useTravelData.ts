@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "./supabase";
 import type { LocationSource } from "./useLocationSource";
 import { getActiveLang } from "./i18n";
+import { initialFetchState, markFetchFinished, markFetchStarted, shouldAutoFetch, statusForCategory, type TravelCacheStatus } from "./travelDataState";
 
 // Oteller, Restoranlar ve Gezilecek Yerler ekranlarının ortak veri
 // kaynağı. Kullanıcının isteğiyle: TEK sorguda üçü birden çekilir,
@@ -23,18 +24,22 @@ export type TravelPlace = {
 };
 
 type Groups = { hotel: TravelPlace[]; restaurant: TravelPlace[]; places: TravelPlace[] };
-type CacheStatus = "idle" | "loading" | "missing-key" | "cap-reached" | "error" | "ready";
+type CacheStatus = TravelCacheStatus;
 
 let memoryCache: { groups: Groups; at: number; capReached?: boolean; capReason?: "user" | "pool" | "free" } | null = null;
-// Son çekilen KONUM anahtarı — konum (adres/GPS) değişince liste yeniden çekilir.
-let lastLocationKey: string | null = null;
+// Son çekilen ve son başarısız KONUM anahtarı — konum (adres/GPS) değişince liste yeniden çekilir;
+// başarısız şehir kalıcı "tamamlandı" sayılmaz ama kendiliğinden tekrar sorgulanmaz (travelDataState).
+let fetchState = initialFetchState();
+// Oturum/kullanıcı değişiminde artar; otomatik yükleme aynı şehir için yeniden çalışabilir.
+let generation = 0;
 
 // KRİTİK (QA bulgusu): aynı sebep — otel/restoran/keşif önbelleği
 // kullanıcıya özel değil, çıkışta temizlenmezse yeni kullanıcıya
 // bir önceki kullanıcının sonuçları (kısa süreliğine) görünebilir.
 export function resetTravelDataForUserChange() {
   memoryCache = null;
-  lastLocationKey = null;
+  fetchState = initialFetchState();
+  generation++;
   notify();
 }
 
@@ -82,8 +87,10 @@ export function useTravelData(category: keyof Groups, location: LocationSource, 
   const refresh = useCallback(async () => {
     if (!enabled) return;
     setStatus("loading");
-    lastLocationKey = locationKey(location);
+    const key = locationKey(location);
+    fetchState = markFetchStarted(key, fetchState);
     const result = await refreshTravelData(location);
+    fetchState = markFetchFinished(key, !!result?.ok, fetchState);
     setStatus(
       result?.ok
         ? result.capReached && !Object.values(memoryCache?.groups ?? {}).some((g) => g.length > 0)
@@ -107,10 +114,9 @@ export function useTravelData(category: keyof Groups, location: LocationSource, 
   // birden fazla bileşen aynı anda tetiklemesin diye anahtar hemen işaretlenir.
   useEffect(() => {
     if (!enabled || location.activeSource === "none") return;
-    const key = locationKey(location);
-    if (key !== lastLocationKey) refresh();
-  }, [enabled, location.activeSource, location.savedManualAddress, location.latitude, location.longitude]);
+    if (shouldAutoFetch(locationKey(location), fetchState)) refresh();
+  }, [enabled, location.activeSource, location.savedManualAddress, location.latitude, location.longitude, generation]);
 
-  const capOnly = !!memoryCache?.capReached && !Object.values(memoryCache.groups).some((g) => g.length > 0);
-  return { places: memoryCache?.groups[category] ?? [], status: capOnly ? "cap-reached" : memoryCache ? "ready" : status, capReason: memoryCache?.capReason, refresh };
+  // Kota durumu kategori başına: restoran verisi varken boş Oteller listesi sessizce "hazır" görünmez.
+  return { places: memoryCache?.groups[category] ?? [], status: statusForCategory(category, memoryCache, status), capReason: memoryCache?.capReason, refresh };
 }
