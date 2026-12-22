@@ -29,3 +29,13 @@ test("discover yalnız bu alanları loglar, ham mesajı okumaz", () => {
   assert.match(s, /providerLogFields\(response\.status, /);
   assert.ok(!/error\?\.message/.test(s), "Google ham mesajı loglanmamalı");
 });
+
+test("reason yalnız google.rpc.ErrorInfo öğesinden ve bilinen Google nedenlerinden alınır", () => {
+  // ErrorInfo olmayan öğedeki biçime uyan değer loglanmaz.
+  assert.equal(providerLogFields(403, { error: { status: "PERMISSION_DENIED", details: [{ "@type": "type.googleapis.com/google.rpc.Help", reason: "CUSTOMER_12345" }] } }).reason, null);
+  assert.equal(providerLogFields(403, { error: { status: "PERMISSION_DENIED", details: [{ reason: "CUSTOMER_12345" }] } }).reason, null);
+  // ErrorInfo ama bilinmeyen neden: değer değil, yalnız "OTHER".
+  assert.equal(providerLogFields(403, { error: { status: "PERMISSION_DENIED", details: [{ "@type": "type.googleapis.com/google.rpc.ErrorInfo", reason: "CUSTOMER_12345" }] } }).reason, "OTHER");
+  // Önce ErrorInfo olmayan öğe gelse de ErrorInfo'daki bilinen neden bulunur.
+  assert.equal(providerLogFields(403, { error: { status: "PERMISSION_DENIED", details: [{ "@type": "x", reason: "CUSTOMER_1" }, { "@type": "type.googleapis.com/google.rpc.ErrorInfo", reason: "BILLING_DISABLED" }] } }).reason, "BILLING_DISABLED");
+});
