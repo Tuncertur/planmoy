@@ -1,6 +1,6 @@
 import { safeHttpUrl } from "../lib/safeUrl";
 import { capMessage } from "../lib/capMessage";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Crosshair, Info, MapPin, Search, Star, ExternalLink } from "lucide-react";
 import { getNearbyPlaces, isWeekendWindow, type NearbyPlace } from "../lib/discover";
 import { useLocationSource } from "../lib/useLocationSource";
@@ -52,22 +52,27 @@ export function DiscoverScreen({ userId }: { userId: string }) {
   const live = plan !== null;
   const [category, setCategory] = useState<(typeof categories)[number]>("restaurant");
   const [query, setQuery] = useState("");
-  const [status, setStatus] = useState<"idle" | "locating" | "loading" | "missing-key" | "provider-error" | "cap-reached" | "ready">("idle");
+  const [status, setStatus] = useState<"idle" | "locating" | "loading" | "missing-key" | "provider-error" | "cap-reached" | "search-needed" | "ready">("idle");
+  const seqRef = useRef(0);
   const [places, setPlaces] = useState<NearbyPlace[]>([]);
   const [capReason, setCapReason] = useState<"user" | "pool" | "free" | undefined>(undefined);
   const [radiusKm, setRadiusKm] = useState(isWeekendWindow() ? 100 : 50);
 
-  async function runSearch(cat: (typeof categories)[number]) {
+  // explicit=true yalnız kullanıcının "Yenile" isteği: kota içinde ücretli arama yapılabilir.
+  async function runSearch(cat: (typeof categories)[number], explicit: boolean) {
     if (location.activeSource === "none") {
       setStatus("idle");
       return;
     }
+    const mySeq = ++seqRef.current;
     setStatus("loading");
     const result = await getNearbyPlaces(
       location.activeSource === "manual"
         ? { address: location.savedManualAddress, category: cat, languageCode: getActiveLang() }
-        : { latitude: location.latitude!, longitude: location.longitude!, category: cat, languageCode: getActiveLang() }
+        : { latitude: location.latitude!, longitude: location.longitude!, category: cat, languageCode: getActiveLang() },
+      explicit
     );
+    if (mySeq !== seqRef.current) return; // eski şehrin/kategorinin geç gelen sonucu yeni ekranı ezmez
     if (!result.ok) {
       setStatus(result.reason === "missing-key" ? "missing-key" : "provider-error");
       return;
@@ -75,12 +80,20 @@ export function DiscoverScreen({ userId }: { userId: string }) {
     setRadiusKm(result.radiusKm);
     setCapReason(result.capReason);
     setPlaces(result.places);
-    setStatus(result.capReached && result.places.length === 0 ? "cap-reached" : "ready");
+    setStatus(
+      result.places.length === 0
+        ? result.capReached
+          ? "cap-reached"
+          : result.searchNeeded?.includes(cat)
+          ? "search-needed"
+          : "ready"
+        : "ready"
+    );
   }
 
   // Konum (elle adres ya da GPS) değişince yeniden ara.
   useEffect(() => {
-    if (live && location.activeSource !== "none") runSearch(category);
+    if (live && location.activeSource !== "none") runSearch(category, false);
   }, [live, location.activeSource, location.savedManualAddress, location.latitude, location.longitude]);
 
   const visible = places.filter((p) => `${p.name} ${p.address}`.toLocaleLowerCase("tr").includes(query.toLocaleLowerCase("tr")));
@@ -125,7 +138,7 @@ export function DiscoverScreen({ userId }: { userId: string }) {
             key={c}
             onClick={() => {
               setCategory(c);
-              if (location.activeSource !== "none") runSearch(c);
+              if (location.activeSource !== "none") runSearch(c, false);
             }}
             className={`rounded-xl px-3 py-1.5 text-sm transition-colors ${
               category === c
@@ -159,6 +172,15 @@ export function DiscoverScreen({ userId }: { userId: string }) {
         <div className="orbit-card flex items-start gap-3 p-4 text-sm">
           <Info size={18} className="mt-0.5 shrink-0 text-[var(--color-gold-400)]" />
           <p>{capMessage(capReason)}</p>
+        </div>
+      )}
+      {status === "search-needed" && (
+        <div className="orbit-card flex items-start gap-3 p-4 text-sm">
+          <Info size={18} className="mt-0.5 shrink-0 text-[var(--color-gold-400)]" />
+          <p>{tt({ tr: "Bu konum için kayıtlı liste yok. Aramak için 'Yenile'ye bas; arama aylık arama hakkından düşer.", en: "There's no saved list for this location yet. Tap Refresh to search; it counts toward your monthly searches." })}</p>
+          <button type="button" onClick={() => runSearch(category, true)} className="shrink-0 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs">
+            {tt({ tr: "Yenile", en: "Refresh" })}
+          </button>
         </div>
       )}
       {status === "idle" && (

@@ -14,7 +14,7 @@ export type NearbyPlace = {
 };
 
 export type DiscoverResult =
-  | { ok: true; radiusKm: number; places: NearbyPlace[]; capReached?: boolean; capReason?: "user" | "pool" | "free" }
+  | { ok: true; radiusKm: number; places: NearbyPlace[]; capReached?: boolean; capReason?: "user" | "pool" | "free"; searchNeeded?: string[] }
   | { ok: false; reason: "missing-key" | "provider-error" | "method-not-allowed"; places: [] };
 
 export async function getNearbyPlaces(params: {
@@ -23,8 +23,9 @@ export async function getNearbyPlaces(params: {
   address?: string;
   category: string;
   languageCode?: string;
-}): Promise<DiscoverResult> {
-  const { data, error } = await supabase.functions.invoke("discover", { body: params });
+}, explicit = false): Promise<DiscoverResult> {
+  // 22.12 (PR #56): otomatik akış ve kategori seçimi yalnız önbellek okur; ücretli arama yalnız açık istekle.
+  const { data, error } = await supabase.functions.invoke("discover", { body: { ...params, cacheOnly: !explicit } });
   if (error) return { ok: false, reason: "provider-error", places: [] };
   return data as DiscoverResult;
 }

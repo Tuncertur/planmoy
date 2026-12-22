@@ -87,3 +87,15 @@ test("giriş: dinleyici sonucu ekrana iletir, tarayıcı kapanınca iptal bildir
   assert.match(a, /onNativeAuthResult\(/);
   assert.match(a, /en: "Sign-in was cancelled\."/);
 });
+
+// ---- Madde 2: Keşfet ekranı da otomatik akışta ücretli aramaya gitmez ----
+test("Keşfet: konum değişimi ve kategori seçimi yalnız önbellek; ücretli arama yalnız Yenile ile; geç sonuç düşer", () => {
+  const d = src("src/lib/discover.ts");
+  assert.match(d, /cacheOnly: !explicit/);
+  const s = src("src/screens/DiscoverScreen.tsx");
+  assert.match(s, /runSearch\(category, false\)/, "otomatik akış önbellekten okumalı");
+  assert.match(s, /runSearch\(c, false\)/, "kategori seçimi önbellekten okumalı");
+  assert.match(s, /runSearch\(category, true\)/, "Yenile açık istek olmalı");
+  assert.match(s, /status === "search-needed"/);
+  assert.match(s, /mySeq !== seqRef\.current/, "eski isteğin geç sonucu düşürülmeli");
+});
