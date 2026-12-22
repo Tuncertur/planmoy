@@ -654,7 +654,7 @@ function PersonalView({
           )}
           {aiOff && (
             <button className="primary-button" type="button" onClick={() => go("intelligence")}>
-              tt({ tr: "Akıllı Plan'ı aç", en: "Open Smart Plan" }) <ChevronRight size={16} />
+              {tt({ tr: "Akıllı Plan'ı aç", en: "Open Smart Plan" })} <ChevronRight size={16} />
             </button>
           )}
           {aiState === "error" && (

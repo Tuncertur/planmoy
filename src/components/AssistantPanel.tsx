@@ -122,7 +122,7 @@ export function AssistantPanel({ go, onClose }: { go: (id: string) => void; onCl
 
       {aiOff && (
         <button className="assistant-ask" onClick={() => go("intelligence")}>
-          <Sparkles size={15} /> tt({ tr: "Akıllı Plan'ı aç", en: "Open Smart Plan" })
+          <Sparkles size={15} /> {tt({ tr: "Akıllı Plan'ı aç", en: "Open Smart Plan" })}
         </button>
       )}
 
