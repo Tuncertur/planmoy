@@ -10,6 +10,7 @@ import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { getEntitlement } from "../_shared/cost-cap.ts";
 import { distanceInMeters, withUserDistance } from "../_shared/geo.ts";
+import { providerLogFields } from "../_shared/provider-log.ts";
 import { discoverSearchCaps, freeSearchUserCap, idemKeyFor, monthKey, nearestCacheKey, projectCapFromEnv, reservePaidApi, settlePaidApi } from "../_shared/paid-api.ts";
 
 const corsHeaders = {
@@ -244,10 +245,10 @@ serve(async (req) => {
     }
     if (!response.ok) {
       await settlePaidApi(admin, searchRes.ledgerId, 0, false, SEARCH_USD); // sağlayıcı hatası: iade
-      // Anahtar loglanmaz; yalnız HTTP durumu ve Google'ın hata durumu/kısa mesajı.
-      let gStatus = "";
-      try { const j = await response.json(); gStatus = `${j?.error?.status ?? ""} ${String(j?.error?.message ?? "").slice(0, 160)}`; } catch { /* gövde yok */ }
-      console.error("[discover] places:searchText", response.status, gStatus);
+      // 22.12 Merkez: ham mesaj loglanmaz; yalnız HTTP durumu, Google kanonik durumu ve ErrorInfo nedeni.
+      let body: unknown = null;
+      try { body = await response.json(); } catch { /* gövde yok */ }
+      console.error("[discover] places:searchText", response.status, JSON.stringify(providerLogFields(response.status, body)));
       providerError = true;
       return [];
     }
