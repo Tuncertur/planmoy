@@ -762,6 +762,18 @@ const t: Record<string, string> = {
   "Next week": "下一周",
   "How will you use it?": "你将如何使用？",
   "Everyday plan": "日常计划",
-  "There's no saved list for this location yet. Tap Refresh to search; it counts toward your monthly searches.": "此位置还没有已保存的列表。点击“刷新”进行搜索；这将计入你每月的搜索次数。"
+  "There's no saved list for this location yet. Tap Refresh to search; it counts toward your monthly searches.": "此位置还没有已保存的列表。点击“刷新”进行搜索；这将计入你每月的搜索次数。",
+  "AI suggestions are off": "AI 建议已关闭",
+  "Open Smart Plan": "打开智能计划",
+  "Couldn't read the photo; choose another one or allow camera access in Settings.": "无法读取照片；请选择其他照片，或在“设置”中允许访问相机。",
+  "Add a piece with a photo first to try it on.": "请先添加一件带照片的单品再试穿。",
+  "Add photo": "添加照片",
+  "Selected photo": "已选照片",
+  "Remove photo": "移除照片",
+  "Choose from gallery": "从相册选择",
+  "Take a photo": "拍照",
+  "Sign-in was cancelled.": "登录已取消。",
+  "The sign-in timed out; try again.": "登录已超时，请重试。",
+  "Sign-in couldn't be completed; try again.": "无法完成登录，请重试。"
 };
 export default t;

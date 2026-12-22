@@ -1,5 +1,6 @@
 import { supabase } from "./supabase";
 import { notifyAiUsageChanged } from "./aiUsage";
+import { noteAiReason } from "./aiAvailability";
 
 export type AiResult = { ok: true; suggestion: string } | { ok: false; reason: string };
 
@@ -16,6 +17,7 @@ export async function askAi(system: string, prompt: string): Promise<AiResult> {
   if (error) return { ok: false, reason: "provider-error" };
   if (!data.ok || !data.suggestion) {
     if (data.reason === "query-limit" || data.reason === "cost-cap") notifyAiUsageChanged();
+    noteAiReason(data.reason); // kapalıysa düğmeler pasifleşir (22.12)
     return { ok: false, reason: data.reason ?? "empty" };
   }
   notifyAiUsageChanged(); // sayaç sunucudan yeniden okunur (istemci sayıyı kendisi artırmaz)

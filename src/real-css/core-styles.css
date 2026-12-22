@@ -588,3 +588,4 @@ html[data-theme="violet"] .theme-options > button.selected { background: rgba(13
     overscroll-behavior: contain;
   }
 }
+.wardrobe-photo-picker{margin-top:16px}.photo-add-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.photo-add-row .photo-add{min-height:44px;padding:0 14px;border:1px solid #b9d9ed;border-radius:10px;background:#edf7ff;font:inherit;font-size:13px;font-weight:800}

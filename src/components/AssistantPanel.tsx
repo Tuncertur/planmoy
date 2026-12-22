@@ -4,6 +4,7 @@ import { askAi } from "../lib/ai";
 import { findBlockedTerm, moderationMessage } from "../lib/content-moderation";
 import { getActiveLang, tt } from "../lib/i18n";
 import { aiErrorMessage } from "../lib/aiMessage";
+import { useAiKnownOff } from "../lib/useAiKnownOff";
 
 // FireVibe'ın gerçek src/components/personal-assistant.tsx dosyasından
 // taşınmıştır: arama/filtreleme, moderasyon kontrolü, "akışa ekle" onayı,
@@ -31,6 +32,8 @@ export function AssistantPanel({ go, onClose }: { go: (id: string) => void; onCl
   const [accepted, setAccepted] = useState(false);
   // Denetçi #49: yalnız gerçek öneri onaylanabilir; hata/moderasyon mesajında onay düğmesi yok.
   const [isRealSuggestion, setIsRealSuggestion] = useState(false);
+  // 22.12 (Merkez 18.12 madde 3): sunucu AI'ı kapalı bildirdiyse düğme pasif, Akıllı Plan'a açık geçiş.
+  const aiOff = useAiKnownOff();
 
   const matches = useMemo(
     () =>
@@ -112,10 +115,16 @@ export function AssistantPanel({ go, onClose }: { go: (id: string) => void; onCl
         </div>
       )}
 
-      <button className="assistant-ask" onClick={ask} disabled={loading}>
+      <button className="assistant-ask" onClick={ask} disabled={loading || aiOff}>
         <Send size={15} />
-        {loading ? tt({ tr: "Öneri hazırlanıyor…", en: "Preparing a suggestion…" }) : suggestion ? tt({ tr: "Yeni öneri al", en: "Get a new suggestion" }) : tt({ tr: "Yapay zeka önerisi al", en: "Get AI advice" })}
+        {aiOff ? tt({ tr: "Yapay zekâ önerileri kapalı", en: "AI suggestions are off" }) : loading ? tt({ tr: "Öneri hazırlanıyor…", en: "Preparing a suggestion…" }) : suggestion ? tt({ tr: "Yeni öneri al", en: "Get a new suggestion" }) : tt({ tr: "Yapay zeka önerisi al", en: "Get AI advice" })}
       </button>
+
+      {aiOff && (
+        <button className="assistant-ask" onClick={() => go("intelligence")}>
+          <Sparkles size={15} /> tt({ tr: "Akıllı Plan'ı aç", en: "Open Smart Plan" })
+        </button>
+      )}
 
       <div className="assistant-links">
         <button onClick={() => go("tasks")}>{tt({ tr: "Görevler", en: "Tasks" })} <ChevronRight size={13} /></button>

@@ -17,3 +17,11 @@ export function consumeOAuthPending(store: Store, now: number): boolean {
   const t = Number(raw);
   return Number.isFinite(t) && t > 0 && now >= t && now - t <= OAUTH_PENDING_TTL_MS;
 }
+
+/** İşareti silmeden bakar: süresi dolmamış, başlatılmış bir giriş var mı (tarayıcı kapanınca iptal tespiti için). */
+export function hasOAuthPending(store: Pick<Storage, "getItem">, now: number): boolean {
+  let raw: string | null = null;
+  try { raw = store.getItem(OAUTH_PENDING_KEY); } catch { return false; }
+  const t = Number(raw);
+  return Number.isFinite(t) && t > 0 && now >= t && now - t <= OAUTH_PENDING_TTL_MS;
+}

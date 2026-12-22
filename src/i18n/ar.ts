@@ -762,6 +762,18 @@ const t: Record<string, string> = {
   "Next week": "الأسبوع التالي",
   "How will you use it?": "كيف ستستخدمه؟",
   "Everyday plan": "خطة يومية",
-  "There's no saved list for this location yet. Tap Refresh to search; it counts toward your monthly searches.": "لا توجد قائمة محفوظة لهذا الموقع بعد. اضغط «تحديث» للبحث؛ يُحتسب البحث من عمليات البحث الشهرية."
+  "There's no saved list for this location yet. Tap Refresh to search; it counts toward your monthly searches.": "لا توجد قائمة محفوظة لهذا الموقع بعد. اضغط «تحديث» للبحث؛ يُحتسب البحث من عمليات البحث الشهرية.",
+  "AI suggestions are off": "اقتراحات الذكاء الاصطناعي متوقفة",
+  "Open Smart Plan": "افتح الخطة الذكية",
+  "Couldn't read the photo; choose another one or allow camera access in Settings.": "تعذّرت قراءة الصورة؛ اختر صورة أخرى أو اسمح بالوصول إلى الكاميرا من الإعدادات.",
+  "Add a piece with a photo first to try it on.": "أضف أولاً قطعة بصورة لتجربتها.",
+  "Add photo": "إضافة صورة",
+  "Selected photo": "الصورة المحددة",
+  "Remove photo": "إزالة الصورة",
+  "Choose from gallery": "اختر من المعرض",
+  "Take a photo": "التقط صورة",
+  "Sign-in was cancelled.": "تم إلغاء تسجيل الدخول.",
+  "The sign-in timed out; try again.": "انتهت مهلة تسجيل الدخول؛ حاول مرة أخرى.",
+  "Sign-in couldn't be completed; try again.": "تعذّر إكمال تسجيل الدخول؛ حاول مرة أخرى."
 };
 export default t;
