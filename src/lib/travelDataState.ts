@@ -25,13 +25,15 @@ export function markFetchFinished(key: string, ok: boolean, state: TravelFetchSt
   return { lastKey: state.lastKey === key ? null : state.lastKey, failedKey: key };
 }
 
-type CacheLike = { groups: Record<string, unknown[]>; capReached?: boolean; searchNeeded?: string[] } | null;
+type CacheLike = { groups: Record<string, unknown[]>; capReached?: boolean; searchNeeded?: string[]; providerError?: boolean } | null;
 
 /** Bir kategorinin ekranda göstereceği durum: başka kategorinin verisi bu kategoriyi "hazır" göstermez. */
 export function statusForCategory(category: string, cache: CacheLike, localStatus: TravelCacheStatus): TravelCacheStatus {
   if (!cache) return localStatus;
   const empty = (cache.groups[category] ?? []).length === 0;
   if (empty && cache.capReached) return "cap-reached";
+  // 22.12: sağlayıcı (Google) hata verdiyse boş liste "hazır" değil, hata olarak görünür.
+  if (empty && cache.providerError) return "error";
   // Otomatik akış yalnız önbelleği okudu ve bu kategori için kayıt yok: açık arama gerekir.
   if (empty && cache.searchNeeded?.includes(category)) return "search-needed";
   if (empty && (localStatus === "error" || localStatus === "missing-key" || localStatus === "loading")) return localStatus;

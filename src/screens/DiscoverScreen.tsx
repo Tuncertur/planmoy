@@ -3,6 +3,7 @@ import { capMessage } from "../lib/capMessage";
 import { useEffect, useRef, useState } from "react";
 import { Crosshair, Info, MapPin, Search, Star, ExternalLink } from "lucide-react";
 import { getNearbyPlaces, isWeekendWindow, type NearbyPlace } from "../lib/discover";
+import { knownCityCoords } from "../lib/approxCity";
 import { useLocationSource } from "../lib/useLocationSource";
 import { usePlan } from "../lib/usePlan";
 import { PlacePhotos } from "../components/PlacePhotos";
@@ -66,8 +67,12 @@ export function DiscoverScreen({ userId }: { userId: string }) {
     }
     const mySeq = ++seqRef.current;
     setStatus("loading");
+    // 22.12: bilinen şehirde şehir merkezi koordinatı (dilden bağımsız tek önbellek).
+    const city = location.activeSource === "manual" ? knownCityCoords(location.savedManualAddress) : null;
     const result = await getNearbyPlaces(
-      location.activeSource === "manual"
+      city
+        ? { latitude: city.lat, longitude: city.lon, category: cat, languageCode: getActiveLang() }
+        : location.activeSource === "manual"
         ? { address: location.savedManualAddress, category: cat, languageCode: getActiveLang() }
         : { latitude: location.latitude!, longitude: location.longitude!, category: cat, languageCode: getActiveLang() },
       explicit
@@ -82,7 +87,9 @@ export function DiscoverScreen({ userId }: { userId: string }) {
     setPlaces(result.places);
     setStatus(
       result.places.length === 0
-        ? result.capReached
+        ? result.providerError
+          ? "provider-error"
+          : result.capReached
           ? "cap-reached"
           : result.searchNeeded?.includes(cat)
           ? "search-needed"

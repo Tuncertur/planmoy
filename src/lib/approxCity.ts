@@ -101,3 +101,13 @@ export function localCitySuggestions(query: string, lang: string): string[] {
     .slice(0, 5)
     .map((city) => pick(city.n, lang));
 }
+
+/** 22.12 (PR #56): elle yazılan konum yalnız bilinen bir şehir adıysa ("Москва", "Moskova, Rusya", "Moscow")
+ *  şehir merkezi döner. Böylece her dilde aynı önbellek kullanılır; sokak adresi/bilinmeyen yer için null. */
+export function knownCityCoords(address: string): { lat: number; lon: number } | null {
+  const raw = address.split(",");
+  const first = citySearchKey(raw[0] ?? "");
+  if (!first || raw.length > 2) return null;
+  const c = CITIES.find((city) => city.n.some((name) => citySearchKey(name) === first));
+  return c ? { lat: c.lat, lon: c.lon } : null;
+}

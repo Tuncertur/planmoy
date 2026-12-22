@@ -6,7 +6,7 @@
 import { initialFetchState, markFetchFinished, markFetchStarted, shouldAutoFetch, statusForCategory, type TravelCacheStatus } from "./travelDataState.ts";
 
 export type TravelGroups = Record<string, unknown[]>;
-export type TravelCache = { groups: TravelGroups; at: number; capReached?: boolean; capReason?: "user" | "pool" | "free"; searchNeeded?: string[] };
+export type TravelCache = { groups: TravelGroups; at: number; capReached?: boolean; capReason?: "user" | "pool" | "free"; searchNeeded?: string[]; providerError?: boolean };
 export type TravelResult = { ok: true; capReached: boolean; capReason?: string } | { ok: false; reason: string; stale?: boolean };
 type Invoke = (body: Record<string, unknown>) => Promise<{ data: any; error: unknown }>;
 
@@ -28,7 +28,7 @@ export function createTravelStore<L>(deps: { invoke: Invoke; bodyFor: (location:
     const ok = !error && !!data?.ok;
     if (key) fetchState = markFetchFinished(key, ok, fetchState);
     if (!ok) return { ok: false, reason: data?.reason ?? "provider-error" };
-    cache = { groups: data.groups, at: Date.now(), capReached: !!data.capReached, capReason: data.capReason, searchNeeded: Array.isArray(data.searchNeeded) ? data.searchNeeded : [] };
+    cache = { groups: data.groups, at: Date.now(), capReached: !!data.capReached, capReason: data.capReason, searchNeeded: Array.isArray(data.searchNeeded) ? data.searchNeeded : [], providerError: !!data.providerError };
     notify();
     return { ok: true, capReached: !!data.capReached, capReason: data.capReason };
   }

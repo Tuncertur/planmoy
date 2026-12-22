@@ -157,6 +157,9 @@ serve(async (req) => {
   let capReached = false;
   let capReason: string | undefined;
   const searchNeeded: string[] = [];
+  // 22.12: canlı kayıtta 18.12'den beri her Google araması iade edilmiş (sağlayıcı hatası) ama istemci bunu
+  // bilmiyordu; boş liste "hazır" görünüyordu. Artık bildirilir ve durum kodu (anahtarsız) loglanır.
+  let providerError = false;
 
   // Aynı hafta+kategoride ≤5 km içindeki paylaşımlı önbellek (ek ücret yok).
   async function nearestCached(cat: string, weekKey: string): Promise<any[] | null> {
@@ -233,12 +236,19 @@ serve(async (req) => {
         ...(hasCoords ? { locationBias: { circle: { center: { latitude, longitude }, radius } } } : {}),
       }),
       });
-    } catch {
+    } catch (e) {
       await settlePaidApi(admin, searchRes.ledgerId, 0, false, SEARCH_USD); // ağ hatası: faturalanmadı → iade
+      console.error("[discover] places:searchText ağ hatası", e instanceof Error ? e.name : "unknown");
+      providerError = true;
       return [];
     }
     if (!response.ok) {
       await settlePaidApi(admin, searchRes.ledgerId, 0, false, SEARCH_USD); // sağlayıcı hatası: iade
+      // Anahtar loglanmaz; yalnız HTTP durumu ve Google'ın hata durumu/kısa mesajı.
+      let gStatus = "";
+      try { const j = await response.json(); gStatus = `${j?.error?.status ?? ""} ${String(j?.error?.message ?? "").slice(0, 160)}`; } catch { /* gövde yok */ }
+      console.error("[discover] places:searchText", response.status, gStatus);
+      providerError = true;
       return [];
     }
     await settlePaidApi(admin, searchRes.ledgerId, SEARCH_USD, true, SEARCH_USD);
@@ -286,9 +296,9 @@ serve(async (req) => {
     for (const cat of categories) {
       groups[cat] = await fetchOne(cat);
     }
-    return new Response(JSON.stringify({ ok: true, radiusKm: radius / 1000, groups, capReached, capReason, searchNeeded }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    return new Response(JSON.stringify({ ok: true, radiusKm: radius / 1000, groups, capReached, capReason, searchNeeded, providerError }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
   }
 
   const places = await fetchOne(category ?? "places");
-  return new Response(JSON.stringify({ ok: true, radiusKm: radius / 1000, places, capReached, capReason, searchNeeded }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  return new Response(JSON.stringify({ ok: true, radiusKm: radius / 1000, places, capReached, capReason, searchNeeded, providerError }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
 });

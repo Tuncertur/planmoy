@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "./supabase";
 import type { LocationSource } from "./useLocationSource";
 import { getActiveLang } from "./i18n";
+import { knownCityCoords } from "./approxCity";
 import { statusForCategory, type TravelCacheStatus } from "./travelDataState";
 import { createTravelStore, type TravelResult } from "./travelDataStore";
 
@@ -34,6 +35,9 @@ function locationKey(location: LocationSource): string {
 }
 
 function bodyFor(location: LocationSource): Record<string, unknown> {
+  // 22.12: bilinen şehir (ör. Москва / Moskova / Moscow) şehir merkezi koordinatıyla aranır → dilden bağımsız tek önbellek.
+  const city = location.activeSource === "manual" ? knownCityCoords(location.savedManualAddress) : null;
+  if (city) return { latitude: city.lat, longitude: city.lon, categories: ["hotel", "restaurant", "places"], languageCode: getActiveLang() };
   return location.activeSource === "manual"
     ? { address: location.savedManualAddress, categories: ["hotel", "restaurant", "places"], languageCode: getActiveLang() }
     : { latitude: location.latitude, longitude: location.longitude, categories: ["hotel", "restaurant", "places"], languageCode: getActiveLang() };
