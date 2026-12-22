@@ -10,7 +10,7 @@ import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { getEntitlement } from "../_shared/cost-cap.ts";
 import { distanceInMeters, withUserDistance } from "../_shared/geo.ts";
-import { providerLogFields } from "../_shared/provider-log.ts";
+import { logProviderError } from "../_shared/provider-log.ts";
 import { discoverSearchCaps, freeSearchUserCap, idemKeyFor, monthKey, nearestCacheKey, projectCapFromEnv, reservePaidApi, settlePaidApi } from "../_shared/paid-api.ts";
 
 const corsHeaders = {
@@ -248,7 +248,7 @@ serve(async (req) => {
       // 22.12 Merkez: ham mesaj loglanmaz; yalnız HTTP durumu, Google kanonik durumu ve ErrorInfo nedeni.
       let body: unknown = null;
       try { body = await response.json(); } catch { /* gövde yok */ }
-      console.error("[discover] places:searchText", response.status, JSON.stringify(providerLogFields(response.status, body)));
+      logProviderError("[discover] places:searchText", response.status, body);
       providerError = true;
       return [];
     }

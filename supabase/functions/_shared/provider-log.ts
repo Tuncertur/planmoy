@@ -36,3 +36,9 @@ export function providerLogFields(httpStatus: number, body: unknown): { http: nu
   }
   return { http, status, reason };
 }
+
+// discover'ın sağlayıcı hata kaydı tek yerden yazılır; testte gerçek console.error argümanları denetlenir.
+export function logProviderError(tag: string, httpStatus: number, body: unknown, log: (...a: unknown[]) => void = console.error): void {
+  const f = providerLogFields(httpStatus, body);
+  log(tag, f.http, JSON.stringify(f));
+}
