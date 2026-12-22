@@ -117,7 +117,7 @@ test("konum kutusu: geçerli konumu gösterir, dokununca düzenlenir, GPS'e dön
   assert.match(d, /if \(!dirty \|\| query\.trim\(\)\.length < 3\)/);
   assert.match(d, /await location\.clearManualAddress\(\);\s*location\.useGps\(\);/);
 });
-import { cityFromTimeZone, nearestCity } from "../../src/lib/approxCity.ts";
+import { cityFromTimeZone, nearestCity, localCitySuggestions } from "../../src/lib/approxCity.ts";
 test("tahmini konum: saat diliminden şehir (veri cihazdan çıkmaz)", () => {
   assert.equal(cityFromTimeZone("Europe/Moscow", "ru"), "Москва");
   assert.equal(cityFromTimeZone("Europe/Istanbul", "tr"), "İstanbul");
@@ -140,4 +140,20 @@ test("konum çipi: sağ üstte portal, tema düğmesi telefonda menüye taşınd
   const css = readFileSync("src/real-css/core-styles.css", "utf8");
   assert.match(css, /body:has\(\.app-shell\) \.theme-switcher:not\(\.lang-switcher\):not\(\.theme-inline\) \{ display: none; \}/);
   assert.match(css, /body\.menu-open \.theme-switcher\.lang-switcher, body\.menu-open \.location-chip/);
+});
+
+test("yerel şehir dizini: Москва, Моск ve Moscow Rusça arayüzde aynı şehri önerir", () => {
+  for (const q of ["Москва", "Моск", "Moscow", "  MOSKOVA "]) {
+    assert.deepEqual(localCitySuggestions(q, "ru"), ["Москва"]);
+  }
+  assert.deepEqual(localCitySuggestions("Москва", "en"), ["Moscow"]);
+  assert.deepEqual(localCitySuggestions("istanbul", "tr"), ["İstanbul"]);
+  assert.deepEqual(localCitySuggestions("Мо", "ru"), []);
+  assert.deepEqual(localCitySuggestions("Москва, Тверская", "ru"), []);
+});
+test("konum alanı mobil temada açık zeminde koyu, iOS metin dolgusu da koyu", () => {
+  const css = readFileSync("src/real-css/core-styles.css", "utf8");
+  const block = css.match(/\.location-chip-panel \.district-search input\.district-search-mobile-input \{([^}]+)\}/)?.[1] ?? "";
+  assert.match(block, /background: #fff/);
+  assert.match(block, /-webkit-text-fill-color: #17243b/);
 });

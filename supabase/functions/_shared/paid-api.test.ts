@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CONSERVATIVE_RATES, DEFAULT_PROJECT_CAP_USD, FREE_DISCOVER_PROJECT_CAP_USD, FREE_DISCOVER_SEARCH_USER_CAP_USD, PLAN_POLICY, discoverSearchCaps, geminiActualUsd, geminiReserveUsd, idemKeyFor, monthKey, policyFor, projectCapFromEnv, publicReason, ratesFromEnv, reservePaidApi, settlePaidApi } from "./paid-api.ts";
+import { CONSERVATIVE_RATES, DEFAULT_PROJECT_CAP_USD, FREE_DISCOVER_PROJECT_CAP_USD, FREE_DISCOVER_SEARCH_USER_CAP_USD, PLAN_POLICY, discoverSearchCaps, freeSearchUserCap, nearestCacheKey, geminiActualUsd, geminiReserveUsd, idemKeyFor, monthKey, policyFor, projectCapFromEnv, publicReason, ratesFromEnv, reservePaidApi, settlePaidApi } from "./paid-api.ts";
 
 test("kesin plan kararları: Free $0/0 sorgu; Personal 200, Solo 500, Studio 1000", () => {
   assert.deepEqual(PLAN_POLICY.free, { userCapUsd: 0, textQueries: 0 });
@@ -17,6 +17,8 @@ test("proje tavanı: geçersiz/negatif/boş → varsayılan; geçerli → o değ
   assert.equal(projectCapFromEnv("-5"), DEFAULT_PROJECT_CAP_USD);
   assert.equal(projectCapFromEnv("0"), DEFAULT_PROJECT_CAP_USD);
   assert.equal(projectCapFromEnv("250"), 250);
+  // 21.12 Tuncer: sunucu ayarı yoksa tüm ücretli dış çağrılar ayda 100 $'da durur.
+  assert.equal(DEFAULT_PROJECT_CAP_USD, 100);
 });
 
 test("ay anahtarı UTC; ay sınırında değişir", () => {
@@ -109,11 +111,11 @@ test("kullanıcıya iç ayrıntı sızmaz", () => {
   assert.equal(publicReason("cost-check-failed"), "unavailable");
 });
 
-test("10.12: ücretsiz plan sınırlı mekân araması (≈4/ay, proje 50 $); ücretli plan politikası değişmez; AI/fotoğraf için Free hâlâ $0", async () => {
+test("10.12: ücretsiz plan sınırlı mekân araması (≈14/ay (17.12), proje 50 $); ücretli plan politikası değişmez; AI/fotoğraf için Free hâlâ $0", async () => {
   assert.deepEqual(discoverSearchCaps("free", 150), { userCapUsd: FREE_DISCOVER_SEARCH_USER_CAP_USD, projectCapUsd: FREE_DISCOVER_PROJECT_CAP_USD });
   assert.deepEqual(discoverSearchCaps("bilinmeyen", 30), { userCapUsd: FREE_DISCOVER_SEARCH_USER_CAP_USD, projectCapUsd: 30 });
   assert.deepEqual(discoverSearchCaps("personal", 150), { projectCapUsd: 150 });
-  assert.equal(Math.floor(FREE_DISCOVER_SEARCH_USER_CAP_USD / 0.035 + 1e-9), 4);
+  assert.equal(Math.floor(FREE_DISCOVER_SEARCH_USER_CAP_USD / 0.035 + 1e-9), 14); // 17.12: ana sayfa tek açılışta 3 kategori arar
   assert.deepEqual(PLAN_POLICY.free, { userCapUsd: 0, textQueries: 0 });
   const calls: Record<string, unknown>[] = [];
   const admin = { rpc: async (_fn: string, args: Record<string, unknown>) => { calls.push(args); return { data: { allowed: true, ledger_id: "L1" }, error: null }; } };
@@ -122,4 +124,20 @@ test("10.12: ücretsiz plan sınırlı mekân araması (≈4/ay, proje 50 $); ü
   assert.equal(calls[0].p_user_cap, FREE_DISCOVER_SEARCH_USER_CAP_USD);
   assert.equal(calls[0].p_project_cap, 50);
   assert.equal(calls[1].p_user_cap, 0);
+});
+
+test("17.12: ücretsiz arama hakkı yalnız arama harcamasıyla ölçülür (eski AI maliyeti hakkı yemez)", () => {
+  // Canlı ölçüm: dönem toplamı 0,483 $ (yalnız 0,035 $ arama) → eskiden 1 aramadan sonra kilitleniyordu.
+  assert.equal(freeSearchUserCap(0.483, 0.035, 0.5), 0.948);
+  assert.equal(freeSearchUserCap(0, 0, 0.5), 0.5);
+  assert.equal(freeSearchUserCap(0.5, 0.5, 0.5), 0.5); // hepsi arama → hak doldu (0,5 + 0,035 > 0,5)
+  assert.equal(freeSearchUserCap(0.1, 0.4, 0.5), 0.5); // tutarsız veri: arama toplamı aşamaz
+  assert.equal(freeSearchUserCap(NaN, NaN, 0.5), 0.5);
+});
+
+test("17.12: tavan dolunca en yakın önbellek (≤5 km, aynı kategori/hafta)", () => {
+  const keys = ["restaurant:55.75,37.62:2026-12-13", "restaurant:55.80,37.70:2026-12-13", "restaurant:59.93,30.31:2026-12-13", "bozuk"];
+  assert.equal(nearestCacheKey(keys, 55.751, 37.618), "restaurant:55.75,37.62:2026-12-13");
+  assert.equal(nearestCacheKey(keys, 55.79, 37.69), "restaurant:55.80,37.70:2026-12-13");
+  assert.equal(nearestCacheKey(keys, 40.0, 30.0), null);
 });

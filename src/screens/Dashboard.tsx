@@ -40,6 +40,7 @@ import { ProfileShareScreen } from "./ProfileShareScreen";
 import { datingProfileAvailable } from "../lib/platformFeatures";
 import { EmergencyCallScreen } from "./EmergencyCallScreen";
 import { ComingSoon } from "../components/ComingSoon";
+import { useAiKnownOff } from "../lib/useAiKnownOff";
 import {
   StaffPanel, InventoryPanel, ReportsPanel, MarketingPanel, BusinessSettingsPanel,
   LoyaltyPanel, CompetitionPanel, PerformancePanel, SupplyPanel, PricingPanel,
@@ -537,6 +538,8 @@ function PersonalView({
   userId: string;
 }) {
   const [aiState, setAiState] = useState<"idle" | "loading" | "ready" | "missing-key" | "error">("idle");
+  // 22.12 (Merkez 18.12 madde 3): AI kapalıysa düğme pasif; cihazda çalışan Akıllı Plan'a açık geçiş.
+  const aiOff = useAiKnownOff();
   const [aiText, setAiText] = useState("");
 
   async function askFlow() {
@@ -641,13 +644,18 @@ function PersonalView({
             </span>
           </div>
           <p className="focus-copy">{tt({ tr: "Takvim, görevler ve kişisel bakım dengeni değerlendir.", en: "Weigh your calendar, tasks, and personal balance." })}</p>
-          <button className="primary-button" onClick={askFlow} disabled={aiState === "loading"}>
-            {aiState === "loading" ? tt({ tr: "Düşünüyor…", en: "Thinking…" }) : tt({ tr: "Yapay zeka önerisi al", en: "Get AI advice" })} <Sparkles size={16} />
+          <button className="primary-button" onClick={askFlow} disabled={aiState === "loading" || aiOff}>
+            {aiOff ? tt({ tr: "Yapay zekâ önerileri kapalı", en: "AI suggestions are off" }) : aiState === "loading" ? tt({ tr: "Düşünüyor…", en: "Thinking…" }) : tt({ tr: "Yapay zeka önerisi al", en: "Get AI advice" })} <Sparkles size={16} />
           </button>
-          {aiState === "missing-key" && (
+          {(aiState === "missing-key" || aiOff) && (
             <p className="suggestion" role="status">
               {tt({ tr: "Yapay zekâ önerileri şu an kapalı. Takvim, görevler ve randevular çalışmaya devam eder.", en: "AI suggestions are turned off right now. Calendar, tasks and appointments keep working." })}
             </p>
+          )}
+          {aiOff && (
+            <button className="primary-button" type="button" onClick={() => go("intelligence")}>
+              {tt({ tr: "Akıllı Plan'ı aç", en: "Open Smart Plan" })} <ChevronRight size={16} />
+            </button>
           )}
           {aiState === "error" && (
             <p className="suggestion" role="status">{tt({ tr: "Öneri alınamadı, tekrar dene.", en: "Couldn't get a suggestion, try again." })}</p>

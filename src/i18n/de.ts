@@ -761,6 +761,19 @@ const t: Record<string, string> = {
   "Previous week": "Vorherige Woche",
   "Next week": "Nächste Woche",
   "How will you use it?": "Wie wirst du es nutzen?",
-  "Everyday plan": "Alltagsplan"
+  "Everyday plan": "Alltagsplan",
+  "There's no saved list for this location yet. Tap Refresh to search; it counts toward your monthly searches.": "Für diesen Ort gibt es noch keine gespeicherte Liste. Tippe auf „Aktualisieren“, um zu suchen; das zählt zu deinen monatlichen Suchen.",
+  "AI suggestions are off": "KI-Vorschläge sind aus",
+  "Open Smart Plan": "Smart Plan öffnen",
+  "Couldn't read the photo; choose another one or allow camera access in Settings.": "Das Foto konnte nicht gelesen werden; wähle ein anderes oder erlaube den Kamerazugriff in den Einstellungen.",
+  "Add a piece with a photo first to try it on.": "Füge zuerst ein Teil mit Foto hinzu, um es anzuprobieren.",
+  "Add photo": "Foto hinzufügen",
+  "Selected photo": "Ausgewähltes Foto",
+  "Remove photo": "Foto entfernen",
+  "Choose from gallery": "Aus Galerie wählen",
+  "Take a photo": "Foto aufnehmen",
+  "Sign-in was cancelled.": "Die Anmeldung wurde abgebrochen.",
+  "The sign-in timed out; try again.": "Die Anmeldung ist abgelaufen; versuche es erneut.",
+  "Sign-in couldn't be completed; try again.": "Die Anmeldung konnte nicht abgeschlossen werden; versuche es erneut."
 };
 export default t;

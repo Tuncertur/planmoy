@@ -10,7 +10,7 @@ import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { getEntitlement } from "../_shared/cost-cap.ts";
 import { distanceInMeters, withUserDistance } from "../_shared/geo.ts";
-import { discoverSearchCaps, idemKeyFor, projectCapFromEnv, reservePaidApi, settlePaidApi } from "../_shared/paid-api.ts";
+import { discoverSearchCaps, freeSearchUserCap, idemKeyFor, monthKey, nearestCacheKey, projectCapFromEnv, reservePaidApi, settlePaidApi } from "../_shared/paid-api.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -71,17 +71,37 @@ serve(async (req) => {
     return new Response(JSON.stringify({ ok: false, reason: "missing-key", places: [], groups: {} }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
   }
 
-  const { latitude, longitude, address, category, categories, languageCode } = await req.json();
+  const body = await req.json();
+  const { latitude, longitude, address, category, categories, languageCode } = body;
+  // 21.12 (PR #56, Merkez iş emri): istemcinin otomatik akışı (açılış, şehir/oturum değişimi) cacheOnly
+  // gönderir → yalnız paylaşımlı önbellek okunur, ücretli arama ve fotoğraf indirme yapılmaz.
+  // Bayrağı göndermeyen eski istemciler eski davranışla (kota içinde arama) çalışır.
+  const cacheOnly = body.cacheOnly === true;
   const radius = radiusForToday();
   // Ücretsiz plan da canlı sonuç ve fotoğraf görür (kullanıcı kararı); maliyet kontrolü:
   // paylaşımlı arama/fotoğraf önbelleği + kullanıcı-başı tavan + ücretsiz havuz (cost-cap.ts).
   // Ücretsiz planda yer başına 1 fotoğraf, ücretli planda 3.
   const { plan, period } = await getEntitlement(admin, user.id);
   // Fotoğraf (ücretli) yalnız ücretli planlarda. 10.12 Tuncer kararı: ücretsiz plan yeni bölgede SINIRLI arama yapabilir
-  // (discoverSearchCaps: kullanıcı başı ≈4 arama/ay, ücretsiz aramalar proje harcaması 50 $'da durur).
+  // (discoverSearchCaps: kullanıcı başı ≈14 arama/ay (17.12: 0,50 $), ücretsiz aramalar proje harcaması 50 $'da durur).
   const paidAllowed = plan !== "free";
   const projectCapUsd = projectCapFromEnv(Deno.env.get("PROJECT_MONTHLY_CAP_USD"));
   const searchCaps = discoverSearchCaps(plan, projectCapUsd);
+  // 17.12: ücretsiz arama hakkı yalnız discover-search harcamasıyla ölçülür (eski AI maliyeti hakkı yemesin).
+  if (searchCaps.userCapUsd !== undefined) {
+    try {
+      const periodKey = period ?? monthKey();
+      const [{ data: usage }, { data: rows }] = await Promise.all([
+        admin.from("user_usage_cost").select("estimated_cost_usd").eq("user_id", user.id).eq("month", periodKey).maybeSingle(),
+        admin.from("paid_api_ledger").select("reserved_usd, actual_usd").eq("user_id", user.id).eq("period", periodKey)
+          .eq("surface", "discover-search").neq("status", "refunded"),
+      ]);
+      const searchSpent = (rows ?? []).reduce((a: number, r: any) => a + Number(r.actual_usd ?? r.reserved_usd ?? 0), 0);
+      searchCaps.userCapUsd = freeSearchUserCap(Number(usage?.estimated_cost_usd ?? 0), searchSpent, searchCaps.userCapUsd);
+    } catch {
+      // okunamazsa varsayılan (ihtiyatlı) tavan kalır
+    }
+  }
   const photosPerPlace = plan === "free" ? 1 : 3;
   const hasCoords = typeof latitude === "number" && typeof longitude === "number";
   const roundedLoc = hasCoords ? `${latitude.toFixed(2)},${longitude.toFixed(2)}` : (address ?? "").trim().toLocaleLowerCase("tr");
@@ -136,6 +156,24 @@ serve(async (req) => {
 
   let capReached = false;
   let capReason: string | undefined;
+  const searchNeeded: string[] = [];
+  // 22.12: canlı kayıtta 18.12'den beri her Google araması iade edilmiş (sağlayıcı hatası) ama istemci bunu
+  // bilmiyordu; boş liste "hazır" görünüyordu. Artık bildirilir ve durum kodu (anahtarsız) loglanır.
+  let providerError = false;
+
+  // Aynı hafta+kategoride ≤5 km içindeki paylaşımlı önbellek (ek ücret yok).
+  async function nearestCached(cat: string, weekKey: string): Promise<any[] | null> {
+    if (!hasCoords) return null;
+    try {
+      const { data: near } = await admin.from("places_search_cache").select("cache_key, results").like("cache_key", `${cat}:%:${weekKey}`).limit(200);
+      const key = nearestCacheKey((near ?? []).map((r: any) => r.cache_key), latitude, longitude);
+      const hit = key ? (near ?? []).find((r: any) => r.cache_key === key) : null;
+      if (hit && Array.isArray(hit.results) && hit.results.length > 0) return withUserDistance(hit.results as any[], latitude, longitude);
+    } catch {
+      // yoksay
+    }
+    return null;
+  }
 
   async function fetchOne(cat: string) {
     const now = new Date();
@@ -153,6 +191,14 @@ serve(async (req) => {
       // önbellek yoksa devam et
     }
 
+    // Otomatik akış: önbellekte yoksa ücretli arama yapılmaz; istemci "aramak için Yenile" gösterir.
+    if (cacheOnly) {
+      const near = await nearestCached(cat, weekKey);
+      if (near) return near;
+      searchNeeded.push(cat);
+      return [];
+    }
+
     // Text Search (Enterprise alan maskesi) ≈ $0.035/istek: rezerve et → çağır → gerçekleşenle mutabık kal / hatada iade et.
     const SEARCH_USD = 0.035;
     const searchRes = await reservePaidApi(admin, { period,
@@ -161,6 +207,9 @@ serve(async (req) => {
     });
     if (!searchRes.allowed) {
       if (searchRes.reason === "duplicate-request") return []; // aynı arama zaten sürüyor: çift ücret yok, limit mesajı da yok
+      // Tavan dolu: aynı hafta+kategoride ≤5 km içindeki paylaşımlı önbellek varsa onu göster (ek ücret yok).
+      const near = await nearestCached(cat, weekKey);
+      if (near) return near;
       capReached = true;
       capReason = searchRes.reason === "project-cap-reached" ? "pool" : plan === "free" ? "free" : "user";
       return [];
@@ -187,12 +236,19 @@ serve(async (req) => {
         ...(hasCoords ? { locationBias: { circle: { center: { latitude, longitude }, radius } } } : {}),
       }),
       });
-    } catch {
+    } catch (e) {
       await settlePaidApi(admin, searchRes.ledgerId, 0, false, SEARCH_USD); // ağ hatası: faturalanmadı → iade
+      console.error("[discover] places:searchText ağ hatası", e instanceof Error ? e.name : "unknown");
+      providerError = true;
       return [];
     }
     if (!response.ok) {
       await settlePaidApi(admin, searchRes.ledgerId, 0, false, SEARCH_USD); // sağlayıcı hatası: iade
+      // Anahtar loglanmaz; yalnız HTTP durumu ve Google'ın hata durumu/kısa mesajı.
+      let gStatus = "";
+      try { const j = await response.json(); gStatus = `${j?.error?.status ?? ""} ${String(j?.error?.message ?? "").slice(0, 160)}`; } catch { /* gövde yok */ }
+      console.error("[discover] places:searchText", response.status, gStatus);
+      providerError = true;
       return [];
     }
     await settlePaidApi(admin, searchRes.ledgerId, SEARCH_USD, true, SEARCH_USD);
@@ -240,9 +296,9 @@ serve(async (req) => {
     for (const cat of categories) {
       groups[cat] = await fetchOne(cat);
     }
-    return new Response(JSON.stringify({ ok: true, radiusKm: radius / 1000, groups, capReached, capReason }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    return new Response(JSON.stringify({ ok: true, radiusKm: radius / 1000, groups, capReached, capReason, searchNeeded, providerError }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
   }
 
   const places = await fetchOne(category ?? "places");
-  return new Response(JSON.stringify({ ok: true, radiusKm: radius / 1000, places, capReached, capReason }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  return new Response(JSON.stringify({ ok: true, radiusKm: radius / 1000, places, capReached, capReason, searchNeeded, providerError }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
 });

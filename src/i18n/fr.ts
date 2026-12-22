@@ -761,6 +761,19 @@ const t: Record<string, string> = {
   "Previous week": "Semaine précédente",
   "Next week": "Semaine suivante",
   "How will you use it?": "Comment vas-tu l'utiliser ?",
-  "Everyday plan": "Plan du quotidien"
+  "Everyday plan": "Plan du quotidien",
+  "There's no saved list for this location yet. Tap Refresh to search; it counts toward your monthly searches.": "Aucune liste enregistrée pour ce lieu pour l’instant. Touchez « Actualiser » pour lancer une recherche ; elle est décomptée de vos recherches mensuelles.",
+  "AI suggestions are off": "Suggestions IA désactivées",
+  "Open Smart Plan": "Ouvrir Smart Plan",
+  "Couldn't read the photo; choose another one or allow camera access in Settings.": "Impossible de lire la photo ; choisissez-en une autre ou autorisez l’accès à l’appareil photo dans Réglages.",
+  "Add a piece with a photo first to try it on.": "Ajoutez d’abord une pièce avec photo pour l’essayer.",
+  "Add photo": "Ajouter une photo",
+  "Selected photo": "Photo sélectionnée",
+  "Remove photo": "Retirer la photo",
+  "Choose from gallery": "Choisir dans la galerie",
+  "Take a photo": "Prendre une photo",
+  "Sign-in was cancelled.": "La connexion a été annulée.",
+  "The sign-in timed out; try again.": "La connexion a expiré ; réessayez.",
+  "Sign-in couldn't be completed; try again.": "La connexion n’a pas pu aboutir ; réessayez."
 };
 export default t;

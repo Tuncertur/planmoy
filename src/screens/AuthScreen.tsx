@@ -7,6 +7,14 @@ import { isNativeApp } from "../lib/paddle";
 import { SHOT_MODE } from "../lib/shotMode";
 import { loadConsent, saveConsent, consentOk, consentAll, setAllDocs, MIN_AGE, type Consent } from "../lib/consent";
 import { startNativeOAuth, signInWithAppleNative, appleSignInAvailable, type OAuthProvider } from "../lib/nativeAuth";
+import { authResultCode, onNativeAuthResult, type AuthResultCode } from "../lib/nativeAuthResult";
+
+// 22.12 (Merkez 18.12 madde 1): mağaza uygulamasında giriş iptal ya da hata ile bitince anlaşılır mesaj.
+function authResultText(code: AuthResultCode): string {
+  if (code === "canceled") return tt({ tr: "Giriş iptal edildi.", en: "Sign-in was cancelled." });
+  if (code === "expired") return tt({ tr: "Giriş süresi doldu; tekrar dene.", en: "The sign-in timed out; try again." });
+  return tt({ tr: "Giriş tamamlanamadı; tekrar dene.", en: "Sign-in couldn't be completed; try again." });
+}
 
 // Bu ekran FireVibe'ın gerçek src/routes/auth.tsx dosyasındaki class'ları
 // ve kopya metinleri kullanır. Kullanıcının açık isteğiyle 4 eşit giriş
@@ -125,6 +133,15 @@ export function AuthScreen(_props: { onOpenLegal?: () => void }) {
     if (error) setError(error.message);
   }
 
+  useEffect(
+    () =>
+      onNativeAuthResult((r) => {
+        const code = authResultCode(r);
+        setBusy(false);
+        setError(code ? authResultText(code) : null);
+      }),
+    []
+  );
   useEffect(() => { if (SHOT_MODE) void tryDemo(); }, []); // ekran görüntüsü modu: Demo (anonim) girişi otomatik
 
   async function tryDemo() {
@@ -140,7 +157,8 @@ export function AuthScreen(_props: { onOpenLegal?: () => void }) {
     setError(null);
     const r = await signInWithAppleNative();
     setBusy(false);
-    if (r.error) setError(r.error);
+    const code = authResultCode({ ok: !r.error && !r.canceled, error: r.error, canceled: r.canceled });
+    if (code) setError(code === "failed" && r.error ? r.error : authResultText(code));
   }
 
   async function signInWithProvider(provider: OAuthProvider) {

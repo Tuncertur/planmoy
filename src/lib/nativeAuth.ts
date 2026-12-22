@@ -7,7 +7,8 @@ import { SignInWithApple } from "@capacitor-community/apple-sign-in";
 import { Browser } from "@capacitor/browser";
 import { supabase } from "./supabase";
 import { isNativeApp } from "./paddle";
-import { markOAuthPending, consumeOAuthPending } from "./oauthPending";
+import { markOAuthPending, consumeOAuthPending, hasOAuthPending } from "./oauthPending";
+import { emitNativeAuthResult } from "./nativeAuthResult";
 
 export const NATIVE_AUTH_REDIRECT = "com.planmoy.app://auth-callback";
 export type OAuthProvider = "google";
@@ -86,6 +87,16 @@ export function initNativeAuthListener() {
   App.addListener("appUrlOpen", async ({ url }) => {
     if (!url.startsWith(NATIVE_AUTH_REDIRECT)) return;
     try { await Browser.close(); } catch { /* Android'de gerekmeyebilir */ }
-    await completeNativeOAuth(url);
+    // 22.12 (Merkez 18.12 madde 1): sonuç giriş ekranına iletilir; iptal/hata artık sessiz kalmaz.
+    emitNativeAuthResult(await completeNativeOAuth(url));
   }).catch((e) => console.warn("[planmoy] appUrlOpen dinleyicisi kurulamadi", e));
+  // Kullanıcı tarayıcıyı girişi bitirmeden kapattıysa dönüş gelmez: kısa bir beklemeden sonra hâlâ
+  // bekleyen giriş varsa iptal sayılır ve işaret tüketilir (geç gelen dönüş artık kabul edilmez).
+  Browser.addListener("browserFinished", () => {
+    setTimeout(() => {
+      if (!hasOAuthPending(localStorage, Date.now())) return;
+      consumeOAuthPending(localStorage, Date.now());
+      emitNativeAuthResult({ ok: false, canceled: true });
+    }, 1500);
+  }).catch((e) => console.warn("[planmoy] browserFinished dinleyicisi kurulamadi", e));
 }

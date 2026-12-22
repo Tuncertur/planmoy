@@ -12,19 +12,43 @@ export const PLAN_POLICY: Record<Plan, { userCapUsd: number; textQueries: number
   solo: { userCapUsd: 0.6 + 0.4, textQueries: 500 },
   studio: { userCapUsd: 1.2 + 1.5, textQueries: 1000 },
 };
-export const DEFAULT_PROJECT_CAP_USD = 150; // ortam değişkeni PROJECT_MONTHLY_CAP_USD ile değiştirilir
+export const DEFAULT_PROJECT_CAP_USD = 100; // 21.12 Tuncer: 150 → 100 $. Ortam değişkeni PROJECT_MONTHLY_CAP_USD ile değiştirilir
 
 export function policyFor(plan: string): { userCapUsd: number; textQueries: number } {
   return PLAN_POLICY[(plan as Plan) in PLAN_POLICY ? (plan as Plan) : "free"];
 }
 // 10.12 Tuncer kararı: ücretsiz kullanıcı yeni bölgede SINIRLI canlı mekân araması yapabilir (yalnız discover-search;
 // fotoğraf ve AI ücretli kalır). Kullanıcı başı aylık tavan ≈ 4 arama; ücretsiz aramalar proje harcaması 50 $'ı geçince durur.
-export const FREE_DISCOVER_SEARCH_USER_CAP_USD = 0.14;
+export const FREE_DISCOVER_SEARCH_USER_CAP_USD = 0.5; // 17.12 Tuncer: 0,14 $ ana sayfanın tek açılışında bitiyordu (≈14 arama); ücretsiz havuz tavanı değişmedi
 export const FREE_DISCOVER_PROJECT_CAP_USD = 50;
 /** discover-search için kullanıcı ve proje tavanı. Ücretli planlarda plan politikası aynen geçerli. */
 export function discoverSearchCaps(plan: string, projectCapUsd: number): { userCapUsd?: number; projectCapUsd: number } {
   if (policyFor(plan) === PLAN_POLICY.free) return { userCapUsd: FREE_DISCOVER_SEARCH_USER_CAP_USD, projectCapUsd: Math.min(projectCapUsd, FREE_DISCOVER_PROJECT_CAP_USD) };
   return { projectCapUsd };
+}
+/**
+ * 17.12 kök neden: reserve_paid_api kullanıcının dönemdeki TOPLAM tahmini maliyetini (eski AI kullanımı dahil) tavana karşı
+ * ölçüyordu; ücretsiz arama hakkı başka harcamalarla yenmiş oluyordu. Ücretsiz hak yalnız discover-search harcamasıyla
+ * ölçülsün diye tavan = (arama dışı harcama) + ücretsiz arama hakkı.
+ */
+export function freeSearchUserCap(periodTotalUsd: number, searchSpentUsd: number, freeCapUsd = FREE_DISCOVER_SEARCH_USER_CAP_USD): number {
+  const total = Number.isFinite(periodTotalUsd) && periodTotalUsd > 0 ? periodTotalUsd : 0;
+  const search = Number.isFinite(searchSpentUsd) && searchSpentUsd > 0 ? Math.min(searchSpentUsd, total) : 0;
+  return Math.round((total - search + freeCapUsd) * 1e6) / 1e6;
+}
+/** Önbellek anahtarı `kategori:enlem,boylam:hafta`. Tavan dolunca aynı hafta+kategoride en yakın (≤ maxKm) önbelleği seç. */
+export function nearestCacheKey(keys: string[], lat: number, lng: number, maxKm = 5): string | null {
+  let best: string | null = null;
+  let bestKm = Infinity;
+  for (const k of keys) {
+    const m = /^[^:]+:(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?):/.exec(k);
+    if (!m) continue;
+    const dLat = (Number(m[1]) - lat) * 111.32;
+    const dLng = (Number(m[2]) - lng) * 111.32 * Math.cos((lat * Math.PI) / 180);
+    const km = Math.hypot(dLat, dLng);
+    if (km <= maxKm && km < bestKm) { best = k; bestKm = km; }
+  }
+  return best;
 }
 export function projectCapFromEnv(v: string | undefined | null): number {
   const n = Number(v);

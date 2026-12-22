@@ -1,9 +1,10 @@
 import { tt } from "./i18n";
 import { isNativeApp } from "./paddle";
+import { isAiOffReason } from "./aiAvailability";
 
 /** Sunucu yapay zekâyı kapalı bildirdi mi (sağlayıcı yok / kapı kapalı / yetişkin kaydı yok). */
 export function isAiOff(reason: string | undefined): boolean {
-  return reason === "missing-key" || reason === "ai-off" || reason === "adult-required";
+  return isAiOffReason(reason);
 }
 
 /** AI isteği reddedilince kullanıcıya doğru ve dürüst mesaj. Mağaza uygulamasında (Apple 3.1.1) satın almaya yönlendirme YOKTUR. */

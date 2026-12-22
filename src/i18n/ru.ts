@@ -761,6 +761,19 @@ const t: Record<string, string> = {
   "Previous week": "Предыдущая неделя",
   "Next week": "Следующая неделя",
   "How will you use it?": "Как вы будете пользоваться?",
-  "Everyday plan": "Повседневный план"
+  "Everyday plan": "Повседневный план",
+  "There's no saved list for this location yet. Tap Refresh to search; it counts toward your monthly searches.": "Для этого места пока нет сохранённого списка. Нажмите «Обновить», чтобы выполнить поиск; он засчитывается в ваши ежемесячные поиски.",
+  "AI suggestions are off": "Подсказки ИИ отключены",
+  "Open Smart Plan": "Открыть Умный план",
+  "Couldn't read the photo; choose another one or allow camera access in Settings.": "Не удалось прочитать фото; выберите другое или разрешите доступ к камере в Настройках.",
+  "Add a piece with a photo first to try it on.": "Сначала добавьте вещь с фото, чтобы примерить.",
+  "Add photo": "Добавить фото",
+  "Selected photo": "Выбранное фото",
+  "Remove photo": "Убрать фото",
+  "Choose from gallery": "Выбрать из галереи",
+  "Take a photo": "Сделать фото",
+  "Sign-in was cancelled.": "Вход отменён.",
+  "The sign-in timed out; try again.": "Время входа истекло; попробуйте ещё раз.",
+  "Sign-in couldn't be completed; try again.": "Не удалось завершить вход; попробуйте ещё раз."
 };
 export default t;

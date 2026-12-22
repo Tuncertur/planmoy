@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { optLabel } from "../lib/optionLabels";
-import { ImagePlus, Plus, Shirt, Sparkles, Trash2, Dumbbell } from "lucide-react";
+import { Camera, ImagePlus, Plus, Shirt, Sparkles, Trash2, Dumbbell, X } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { askAi } from "../lib/ai";
 import { tt } from "../lib/i18n";
 import { aiErrorMessage } from "../lib/aiMessage";
+import { useAiKnownOff } from "../lib/useAiKnownOff";
+import { canSuggest, canTryOn, downscalePhoto, wardrobeImageKey } from "../lib/wardrobePhoto";
 
 // FireVibe'ın gerçek src/routes/stylesync.tsx dosyasından birebir
 // taşınmıştır: aynı 5 kategori, aynı 5 hava durumu seçeneği, aynı
@@ -26,7 +28,33 @@ export function StyleSyncScreen({ userId }: { userId: string }) {
   const [advice, setAdvice] = useState("");
   const [tryOnPlan, setTryOnPlan] = useState("");
   const [busy, setBusy] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
+  // 22.12 (Merkez 18.12 madde 4): galeriden seç / kamerayla çek → önizle → kaydet. Fotoğraf cihazda küçültülür.
+  const galleryRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState("");
+  const [photoError, setPhotoError] = useState("");
+  const aiOff = useAiKnownOff();
+
+  function clearPhoto() {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setPhoto(null);
+    setPreviewUrl("");
+  }
+
+  function pickPhoto(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return; // kullanıcı vazgeçti: mevcut seçim aynen kalır
+    if (!file.type.startsWith("image/")) {
+      setPhotoError(tt({ tr: "Fotoğraf okunamadı; başka bir fotoğraf seç ya da kamera iznini Ayarlar'dan aç.", en: "Couldn't read the photo; choose another one or allow camera access in Settings." }));
+      return;
+    }
+    setPhotoError("");
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setPhoto(file);
+    setPreviewUrl(URL.createObjectURL(file));
+  }
 
   async function load() {
     const { data } = await supabase.from("wardrobe_items").select("*").order("created_at", { ascending: false });
@@ -52,17 +80,22 @@ export function StyleSyncScreen({ userId }: { userId: string }) {
     setBusy(true);
     try {
       let imageKey: string | undefined;
-      const file = fileRef.current?.files?.[0];
-      if (file) {
-        if (file.size > 8_000_000) throw new Error(tt({ tr: "Fotoğraf 8 MB altında olmalı.", en: "Photo must be under 8 MB." }));
-        imageKey = `${userId}/${crypto.randomUUID()}-${file.name}`;
-        const { error: upErr } = await supabase.storage.from("wardrobe").upload(imageKey, file, { contentType: file.type });
+      if (photo) {
+        const blob = await downscalePhoto(photo);
+        if (blob.size > 8_000_000) throw new Error(tt({ tr: "Fotoğraf 8 MB altında olmalı.", en: "Photo must be under 8 MB." }));
+        imageKey = wardrobeImageKey(userId, blob === photo ? photo.name : "photo.jpg", crypto.randomUUID());
+        const { error: upErr } = await supabase.storage.from("wardrobe").upload(imageKey, blob, { contentType: blob.type || photo.type });
         if (upErr) throw upErr;
       }
-      await supabase.from("wardrobe_items").insert({ user_id: userId, name, category, color, image_key: imageKey ?? null });
+      const { error: insErr } = await supabase.from("wardrobe_items").insert({ user_id: userId, name, category, color, image_key: imageKey ?? null });
+      if (insErr) {
+        // Kayıt olmadıysa yüklenen fotoğraf sahipsiz kalmasın.
+        if (imageKey) await supabase.storage.from("wardrobe").remove([imageKey]);
+        throw new Error(tt({ tr: "Kayıt yapılamadı, tekrar dene.", en: "Couldn't save, try again." }));
+      }
       setName("");
       setColor("");
-      if (fileRef.current) fileRef.current.value = "";
+      clearPhoto();
       load();
     } catch (e) {
       setAdvice(e instanceof Error ? e.message : tt({ tr: "Kayıt sırasında sorun oluştu.", en: "Something went wrong while saving." }));
@@ -126,7 +159,7 @@ export function StyleSyncScreen({ userId }: { userId: string }) {
           <label className="eyebrow" htmlFor="occasion">{tt({ tr: "Bugünkü plan", en: "Today's plan" })}</label>
           <input id="occasion" value={occasion} onChange={(e) => setOccasion(e.target.value)} />
         </div>
-        <button className="primary-button" onClick={suggest} disabled={busy}>
+        <button className="primary-button" onClick={suggest} disabled={busy || aiOff || !canSuggest(items)}>
           <Sparkles size={16} /> {busy ? tt({ tr: "Hazırlanıyor…", en: "Preparing…" }) : tt({ tr: "Kombin öner", en: "Suggest an outfit" })}
         </button>
       </section>
@@ -142,7 +175,8 @@ export function StyleSyncScreen({ userId }: { userId: string }) {
           {items.filter((i) => i.imageUrl).slice(0, 3).map((i) => <img key={i.id} src={i.imageUrl ?? ""} alt={`${i.name} önizleme`} />)}
           {!items.some((i) => i.imageUrl) && <span>{tt({ tr: "Fotoğraflı parçalarını eklediğinde önizleme burada oluşur.", en: "Add photos of your pieces to see a preview here." })}</span>}
         </div>
-        <button className="primary-button" type="button" onClick={tryOn} disabled={busy}>
+        {!canTryOn(items) && <p className="local-note">{tt({ tr: "Görsel deneme için önce fotoğraflı bir parça ekle.", en: "Add a piece with a photo first to try it on." })}</p>}
+        <button className="primary-button" type="button" onClick={tryOn} disabled={busy || aiOff || !canTryOn(items)}>
           <Sparkles size={16} /> {busy ? tt({ tr: "Hazırlanıyor…", en: "Preparing…" }) : tt({ tr: "Yapay zeka ile görsel dene", en: "Try it on with AI" })}
         </button>
       </section>
@@ -154,10 +188,6 @@ export function StyleSyncScreen({ userId }: { userId: string }) {
               <p className="eyebrow">{tt({ tr: "Kişisel gardırop", en: "Personal wardrobe" })}</p>
               <h3>{items.length} {tt({ tr: "kayıtlı parça", en: "saved pieces" })}</h3>
             </div>
-            <label className="photo-add">
-              <ImagePlus size={15} /> {tt({ tr: "Fotoğraf", en: "Photo" })}
-              <input ref={fileRef} type="file" accept="image/*" capture="environment" style={{ display: "none" }} />
-            </label>
           </div>
           <div className="wardrobe-list">
             {items.map((item) => (
@@ -176,6 +206,28 @@ export function StyleSyncScreen({ userId }: { userId: string }) {
                 <p>{tt({ tr: "İlk parçanı ekle; kombin önerileri gardırobunla kişiselleşsin.", en: "Add your first piece; outfit advice becomes personal to your wardrobe." })}</p>
               </div>
             )}
+          </div>
+          <div className="wardrobe-photo-picker">
+            <p className="eyebrow">{tt({ tr: "Fotoğraf ekle", en: "Add photo" })}</p>
+            {previewUrl ? (
+              <div className="wardrobe-item">
+                <img className="clothing-photo" src={previewUrl} alt={tt({ tr: "Seçilen fotoğraf", en: "Selected photo" })} />
+                <div><strong>{tt({ tr: "Seçilen fotoğraf", en: "Selected photo" })}</strong></div>
+                <button type="button" onClick={clearPhoto} aria-label={tt({ tr: "Fotoğrafı kaldır", en: "Remove photo" })}><X size={15} /></button>
+              </div>
+            ) : (
+              <div className="photo-add-row">
+                <button type="button" className="photo-add" onClick={() => galleryRef.current?.click()}>
+                  <ImagePlus size={15} /> {tt({ tr: "Galeriden seç", en: "Choose from gallery" })}
+                </button>
+                <button type="button" className="photo-add" onClick={() => cameraRef.current?.click()}>
+                  <Camera size={15} /> {tt({ tr: "Kamerayla çek", en: "Take a photo" })}
+                </button>
+              </div>
+            )}
+            <input ref={galleryRef} type="file" accept="image/*" onChange={pickPhoto} style={{ display: "none" }} />
+            <input ref={cameraRef} type="file" accept="image/*" capture="environment" onChange={pickPhoto} style={{ display: "none" }} />
+            {photoError && <p className="local-note" role="alert">{photoError}</p>}
           </div>
           <form className="wardrobe-form" onSubmit={add}>
             <label>

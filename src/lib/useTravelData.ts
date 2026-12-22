@@ -2,6 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "./supabase";
 import type { LocationSource } from "./useLocationSource";
 import { getActiveLang } from "./i18n";
+import { knownCityCoords } from "./approxCity";
+import { statusForCategory, type TravelCacheStatus } from "./travelDataState";
+import { createTravelStore, type TravelResult } from "./travelDataStore";
 
 // Oteller, Restoranlar ve Gezilecek Yerler ekranlarının ortak veri
 // kaynağı. Kullanıcının isteğiyle: TEK sorguda üçü birden çekilir,
@@ -23,94 +26,93 @@ export type TravelPlace = {
 };
 
 type Groups = { hotel: TravelPlace[]; restaurant: TravelPlace[]; places: TravelPlace[] };
-type CacheStatus = "idle" | "loading" | "missing-key" | "cap-reached" | "error" | "ready";
-
-let memoryCache: { groups: Groups; at: number; capReached?: boolean; capReason?: "user" | "pool" | "free" } | null = null;
-// Son çekilen KONUM anahtarı — konum (adres/GPS) değişince liste yeniden çekilir.
-let lastLocationKey: string | null = null;
-
-// KRİTİK (QA bulgusu): aynı sebep — otel/restoran/keşif önbelleği
-// kullanıcıya özel değil, çıkışta temizlenmezse yeni kullanıcıya
-// bir önceki kullanıcının sonuçları (kısa süreliğine) görünebilir.
-export function resetTravelDataForUserChange() {
-  memoryCache = null;
-  lastLocationKey = null;
-  notify();
-}
+type CacheStatus = TravelCacheStatus;
 
 function locationKey(location: LocationSource): string {
   if (location.activeSource === "manual") return `m:${location.savedManualAddress.trim().toLocaleLowerCase("tr")}`;
   if (location.activeSource === "gps") return `g:${location.latitude?.toFixed(2)},${location.longitude?.toFixed(2)}`;
   return "none";
 }
-const listeners = new Set<() => void>();
 
-function notify() {
-  listeners.forEach((fn) => fn());
+function bodyFor(location: LocationSource): Record<string, unknown> {
+  // 22.12: bilinen şehir (ör. Москва / Moskova / Moscow) şehir merkezi koordinatıyla aranır → dilden bağımsız tek önbellek.
+  const city = location.activeSource === "manual" ? knownCityCoords(location.savedManualAddress) : null;
+  if (city) return { latitude: city.lat, longitude: city.lon, categories: ["hotel", "restaurant", "places"], languageCode: getActiveLang() };
+  return location.activeSource === "manual"
+    ? { address: location.savedManualAddress, categories: ["hotel", "restaurant", "places"], languageCode: getActiveLang() }
+    : { latitude: location.latitude, longitude: location.longitude, categories: ["hotel", "restaurant", "places"], languageCode: getActiveLang() };
 }
 
+// 21.12 (PR #56, Merkez iş emri): otomatik akış (açılış, şehir/oturum değişimi, tatil planı) sunucuya
+// cacheOnly ile gider → yalnız paylaşımlı önbellek, ücretli dış arama yok. Ücretli arama yalnız
+// kullanıcının açık "Yenile" isteğiyle ve sunucu kotası içinde (travelDataStore).
+const store = createTravelStore<LocationSource>({
+  invoke: (body) => supabase.functions.invoke("discover", { body }),
+  bodyFor,
+  keyFor: locationKey,
+  addressBodyFor: (address) => ({ address, categories: ["hotel", "restaurant", "places"], languageCode: getActiveLang() }),
+});
+
+// KRİTİK (QA bulgusu): aynı sebep — otel/restoran/keşif önbelleği
+// kullanıcıya özel değil, çıkışta temizlenmezse yeni kullanıcıya
+// bir önceki kullanıcının sonuçları (kısa süreliğine) görünebilir.
+// Oturum değişiminde süren isteklerin geç gelen sonucu da düşürülür.
+export function resetTravelDataForUserChange() {
+  store.reset();
+}
+
+/** Kullanıcının açık isteği (Yenile): kota içinde ücretli arama yapılabilir. */
 export async function refreshTravelData(location: LocationSource) {
   if (location.activeSource === "none") return;
-  const body =
-    location.activeSource === "manual"
-      ? { address: location.savedManualAddress, categories: ["hotel", "restaurant", "places"], languageCode: getActiveLang() }
-      : { latitude: location.latitude, longitude: location.longitude, categories: ["hotel", "restaurant", "places"], languageCode: getActiveLang() };
-  const { data, error } = await supabase.functions.invoke("discover", { body });
-  if (error || !data?.ok) return { ok: false as const, reason: data?.reason ?? "provider-error" };
-  memoryCache = { groups: data.groups, at: Date.now(), capReached: !!data.capReached, capReason: data.capReason };
-  notify();
-  return { ok: true as const, capReached: !!data.capReached, capReason: data.capReason };
+  return store.refresh(location, true);
 }
 
 /** Tatil planı oluşturulduğunda çağrılır — Oteller/Restoranlar/Gezilecek
- *  Yerler artık varış noktasına göre yenilenir (elle adres/GPS'ten bağımsız). */
+ *  Yerler varış noktasına göre yalnız önbellekten yenilenir (otomatik akış, ücretli arama yok). */
 export async function refreshTravelDataForAddress(address: string) {
-  if (!address.trim()) return;
-  const { data, error } = await supabase.functions.invoke("discover", {
-    body: { address, categories: ["hotel", "restaurant", "places"], languageCode: getActiveLang() },
-  });
-  if (error || !data?.ok) return { ok: false as const, reason: data?.reason ?? "provider-error" };
-  memoryCache = { groups: data.groups, at: Date.now(), capReached: !!data.capReached, capReason: data.capReason };
-  notify();
-  return { ok: true as const, capReached: !!data.capReached, capReason: data.capReason };
+  return store.loadForAddress(address);
+}
+
+function statusFromResult(result: TravelResult | undefined, fallback: CacheStatus): CacheStatus {
+  if (!result) return fallback;
+  if (result.ok) return "ready";
+  if (!result.ok && result.stale) return fallback;
+  return result.reason === "missing-key" ? "missing-key" : "error";
 }
 
 export function useTravelData(category: keyof Groups, location: LocationSource, enabled = true) {
   const [, setTick] = useState(0);
-  const [status, setStatus] = useState<CacheStatus>(memoryCache ? "ready" : "idle");
+  const [status, setStatus] = useState<CacheStatus>(store.getCache() ? "ready" : "idle");
+  const generation = store.getGeneration();
 
+  useEffect(() => store.subscribe(() => setTick((v) => v + 1)), []);
+
+  // Açık istek (Yenile düğmesi): ücretli arama sunucu kotası içinde yapılabilir.
   const refresh = useCallback(async () => {
-    if (!enabled) return;
+    if (!enabled || location.activeSource === "none") return;
     setStatus("loading");
-    lastLocationKey = locationKey(location);
-    const result = await refreshTravelData(location);
-    setStatus(
-      result?.ok
-        ? result.capReached && !Object.values(memoryCache?.groups ?? {}).some((g) => g.length > 0)
-          ? "cap-reached"
-          : "ready"
-        : result?.reason === "missing-key"
-        ? "missing-key"
-        : "error"
-    );
+    const result = await store.refresh(location, true);
+    setStatus((prev) => statusFromResult(result, prev));
   }, [enabled, location.activeSource, location.savedManualAddress, location.latitude, location.longitude]);
 
-  useEffect(() => {
-    const listener = () => setTick((v) => v + 1);
-    listeners.add(listener);
-    return () => {
-      listeners.delete(listener);
-    };
-  }, []);
-
-  // Konum (elle adres ya da GPS) değişince liste yeniden çekilir. Aynı anahtar için
-  // birden fazla bileşen aynı anda tetiklemesin diye anahtar hemen işaretlenir.
+  // Konum (elle adres ya da GPS) veya oturum değişince liste yalnız önbellekten yeniden okunur.
+  // Başarısız şehir kendiliğinden tekrar sorgulanmaz (travelDataState).
   useEffect(() => {
     if (!enabled || location.activeSource === "none") return;
-    const key = locationKey(location);
-    if (key !== lastLocationKey) refresh();
-  }, [enabled, location.activeSource, location.savedManualAddress, location.latitude, location.longitude]);
+    if (!store.wouldAutoLoad(location)) return;
+    let cancelled = false;
+    setStatus("loading");
+    store.autoLoad(location).then((result) => {
+      if (!cancelled) setStatus((prev) => statusFromResult(result, prev === "loading" ? (store.getCache() ? "ready" : "idle") : prev));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled, location.activeSource, location.savedManualAddress, location.latitude, location.longitude, generation]);
 
-  const capOnly = !!memoryCache?.capReached && !Object.values(memoryCache.groups).some((g) => g.length > 0);
-  return { places: memoryCache?.groups[category] ?? [], status: capOnly ? "cap-reached" : memoryCache ? "ready" : status, capReason: memoryCache?.capReason, refresh };
+  const cache = store.getCache();
+  // Bu şehirde son istek başarısızsa ekran yeniden açıldığında da hata ve Yenile görünür.
+  const local: CacheStatus = status === "idle" && location.activeSource !== "none" && store.failedFor(location) ? "error" : status;
+  // Kota/arama durumu kategori başına: restoran verisi varken boş Oteller listesi sessizce "hazır" görünmez.
+  return { places: (cache?.groups[category] ?? []) as TravelPlace[], status: statusForCategory(category, cache, local), capReason: cache?.capReason, refresh };
 }
