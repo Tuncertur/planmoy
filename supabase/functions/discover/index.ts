@@ -9,9 +9,10 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { getEntitlement } from "../_shared/cost-cap.ts";
-import { distanceInMeters, withUserDistance } from "../_shared/geo.ts";
+import { distanceInMeters } from "../_shared/geo.ts";
 import { logProviderError } from "../_shared/provider-log.ts";
-import { discoverSearchCaps, freeSearchUserCap, idemKeyFor, monthKey, nearestCacheKey, projectCapFromEnv, reservePaidApi, settlePaidApi } from "../_shared/paid-api.ts";
+import { photoCredit, type PhotoCredit } from "../_shared/places-terms.ts";
+import { discoverSearchCaps, freeSearchUserCap, idemKeyFor, monthKey, projectCapFromEnv, reservePaidApi, settlePaidApi } from "../_shared/paid-api.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -103,56 +104,45 @@ serve(async (req) => {
       // okunamazsa varsayılan (ihtiyatlı) tavan kalır
     }
   }
-  const photosPerPlace = plan === "free" ? 1 : 3;
+  // 24.12: fotoğraf artık her aramada yeniden alınır (saklanmaz); maliyet için ücretli planda yer başına 1.
+  const photosPerPlace = 1;
   const hasCoords = typeof latitude === "number" && typeof longitude === "number";
   const roundedLoc = hasCoords ? `${latitude.toFixed(2)},${longitude.toFixed(2)}` : (address ?? "").trim().toLocaleLowerCase("tr");
 
-  async function getOrCachePhotos(placeId: string, googlePhotoNames: string[]): Promise<string[]> {
-    try {
-      const { data: cached } = await admin.from("place_photos_cache").select("photo_urls").eq("place_id", placeId).maybeSingle();
-      if (cached?.photo_urls && Array.isArray(cached.photo_urls) && cached.photo_urls.length > 0) {
-        return (cached.photo_urls as string[]).slice(0, photosPerPlace);
-      }
-    } catch {
-      return [];
-    }
-    if (!googlePhotoNames.length) return [];
-    // Fotoğraf indirme Google'a $0.007/adet ödetir — önce rezerve edilir, gerçekleşen adetle mutabık kalınır; tavan doluysa indirilmez.
-    if (!paidAllowed) return [];
-    const photoCount = Math.min(photosPerPlace, googlePhotoNames.length);
+  // 24.12 Merkez (Google şartları): fotoğraf saklanmaz. Google'dan kısa ömürlü photoUri istenir (anahtar URL'de değil,
+  // başlıkta), yanıtla birlikte yazar atfı döner. Ücret $0.007/adet: rezerve → gerçekleşenle mutabakat; tavan doluysa yok.
+  async function freshPhotos(placeId: string, googlePhotos: any[]): Promise<{ urls: string[]; credits: (PhotoCredit | null)[] }> {
+    const none = { urls: [] as string[], credits: [] as (PhotoCredit | null)[] };
+    if (!paidAllowed || !googlePhotos.length) return none;
+    const photoCount = Math.min(photosPerPlace, googlePhotos.length);
     const photoReserve = 0.007 * photoCount;
     const photoRes = await reservePaidApi(admin, { period,
       userId: user.id, surface: "discover-photos", amountUsd: photoReserve, plan, countsQuery: false,
       idemKey: idemKeyFor("discover-photos", null, placeId, Date.now(), 60_000), projectCapUsd,
     });
-    if (!photoRes.allowed) return [];
+    if (!photoRes.allowed) return none;
     let fetchedPhotos = 0;
-    const urls: string[] = [];
+    const out = { urls: [] as string[], credits: [] as (PhotoCredit | null)[] };
     for (let i = 0; i < photoCount; i++) {
       try {
-        const mediaRes = await fetch(
-          `https://places.googleapis.com/v1/${googlePhotoNames[i]}/media?maxWidthPx=600&key=${apiKey}`
-        );
+        const name = String(googlePhotos[i]?.name ?? "");
+        if (!/^places\/[A-Za-z0-9_-]+\/photos\/[A-Za-z0-9_-]+$/.test(name)) continue;
+        const mediaRes = await fetch(`https://places.googleapis.com/v1/${name}/media?maxWidthPx=600&skipHttpRedirect=true`, {
+          headers: { "X-Goog-Api-Key": apiKey! },
+        });
         if (!mediaRes.ok) continue;
         fetchedPhotos++;
-        const bytes = new Uint8Array(await mediaRes.arrayBuffer());
-        const path = `${placeId}/${i}.jpg`;
-        await admin.storage.from("place-photos").upload(path, bytes, { contentType: "image/jpeg", upsert: true });
-        const { data: pub } = admin.storage.from("place-photos").getPublicUrl(path);
-        if (pub?.publicUrl) urls.push(pub.publicUrl);
+        const media = await mediaRes.json().catch(() => null);
+        const uri = typeof media?.photoUri === "string" && media.photoUri.startsWith("https://") ? media.photoUri : null;
+        if (!uri) continue;
+        out.urls.push(uri);
+        out.credits.push(photoCredit(googlePhotos[i]));
       } catch {
         continue;
       }
     }
     await settlePaidApi(admin, photoRes.ledgerId, 0.007 * fetchedPhotos, fetchedPhotos > 0, photoReserve);
-    if (urls.length > 0) {
-      try {
-        await admin.from("place_photos_cache").upsert({ place_id: placeId, photo_urls: urls, cached_at: new Date().toISOString() });
-      } catch {
-        // yoksay
-      }
-    }
-    return urls;
+    return out;
   }
 
   let capReached = false;
@@ -162,40 +152,16 @@ serve(async (req) => {
   // bilmiyordu; boş liste "hazır" görünüyordu. Artık bildirilir ve durum kodu (anahtarsız) loglanır.
   let providerError = false;
 
-  // Aynı hafta+kategoride ≤5 km içindeki paylaşımlı önbellek (ek ücret yok).
-  async function nearestCached(cat: string, weekKey: string): Promise<any[] | null> {
-    if (!hasCoords) return null;
-    try {
-      const { data: near } = await admin.from("places_search_cache").select("cache_key, results").like("cache_key", `${cat}:%:${weekKey}`).limit(200);
-      const key = nearestCacheKey((near ?? []).map((r: any) => r.cache_key), latitude, longitude);
-      const hit = key ? (near ?? []).find((r: any) => r.cache_key === key) : null;
-      if (hit && Array.isArray(hit.results) && hit.results.length > 0) return withUserDistance(hit.results as any[], latitude, longitude);
-    } catch {
-      // yoksay
-    }
-    return null;
-  }
-
   async function fetchOne(cat: string) {
     const now = new Date();
     const weekStart = new Date(now);
     weekStart.setUTCDate(now.getUTCDate() - now.getUTCDay());
     const weekKey = weekStart.toISOString().slice(0, 10);
-    const cacheKey = `${cat}:${roundedLoc}:${weekKey}`;
+    const searchKey = `${cat}:${roundedLoc}:${weekKey}`; // yalnız çift ücret önleme anahtarı (önbellek değil)
 
-    try {
-      const { data: cachedSearch } = await admin.from("places_search_cache").select("results").eq("cache_key", cacheKey).maybeSingle();
-      if (cachedSearch?.results && Array.isArray(cachedSearch.results) && cachedSearch.results.length > 0) {
-        return withUserDistance(cachedSearch.results as any[], hasCoords ? latitude : null, hasCoords ? longitude : null);
-      }
-    } catch {
-      // önbellek yoksa devam et
-    }
-
-    // Otomatik akış: önbellekte yoksa ücretli arama yapılmaz; istemci "aramak için Yenile" gösterir.
+    // Otomatik akış ücretli arama yapmaz; istemci "aramak için Yenile" gösterir. 24.12: Google şartları mekân içeriğinin
+    // (ad, adres, telefon, puan) saklanmasına izin vermediği için paylaşımlı sonuç önbelleği kapatıldı.
     if (cacheOnly) {
-      const near = await nearestCached(cat, weekKey);
-      if (near) return near;
       searchNeeded.push(cat);
       return [];
     }
@@ -204,13 +170,10 @@ serve(async (req) => {
     const SEARCH_USD = 0.035;
     const searchRes = await reservePaidApi(admin, { period,
       userId: user.id, surface: "discover-search", amountUsd: SEARCH_USD, plan, countsQuery: false,
-      idemKey: idemKeyFor("discover-search", null, cacheKey, Date.now(), 60_000), ...searchCaps,
+      idemKey: idemKeyFor("discover-search", null, searchKey, Date.now(), 60_000), ...searchCaps,
     });
     if (!searchRes.allowed) {
       if (searchRes.reason === "duplicate-request") return []; // aynı arama zaten sürüyor: çift ücret yok, limit mesajı da yok
-      // Tavan dolu: aynı hafta+kategoride ≤5 km içindeki paylaşımlı önbellek varsa onu göster (ek ücret yok).
-      const near = await nearestCached(cat, weekKey);
-      if (near) return near;
       capReached = true;
       capReason = searchRes.reason === "project-cap-reached" ? "pool" : plan === "free" ? "free" : "user";
       return [];
@@ -258,8 +221,7 @@ serve(async (req) => {
     const mapped = await Promise.all(
       rawPlaces.map(async (p: any) => {
         const placeId = p.id ?? crypto.randomUUID();
-        const googlePhotoNames = Array.isArray(p.photos) ? p.photos.slice(0, photosPerPlace).map((photo: any) => photo.name) : [];
-        const photos = await getOrCachePhotos(placeId, googlePhotoNames);
+        const { urls: photos, credits: photoCredits } = await freshPhotos(placeId, Array.isArray(p.photos) ? p.photos : []);
         return {
           id: placeId,
           name: p.displayName?.text ?? "Unnamed place",
@@ -277,18 +239,12 @@ serve(async (req) => {
           mapsUrl: p.googleMapsUri ?? null,
           websiteUrl: p.websiteUri ?? null,
           photos,
+          photoCredits,
           category: cat,
         };
       })
     );
     const sorted = mapped.sort((a: any, b: any) => (a.distanceMeters ?? Infinity) - (b.distanceMeters ?? Infinity));
-    if (sorted.length > 0) {
-      try {
-        await admin.from("places_search_cache").upsert({ cache_key: cacheKey, results: sorted, cached_at: new Date().toISOString() });
-      } catch {
-        // yoksay
-      }
-    }
     return sorted;
   }
 

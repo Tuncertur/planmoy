@@ -50,9 +50,11 @@ export function nearestCacheKey(keys: string[], lat: number, lng: number, maxKm 
   }
   return best;
 }
+// 24.12 Merkez: ortam değişkeni tavanı düşürebilir, 100 $ın üstüne çıkaramaz.
+export const MAX_PROJECT_CAP_USD = 100;
 export function projectCapFromEnv(v: string | undefined | null): number {
   const n = Number(v);
-  return Number.isFinite(n) && n > 0 ? n : DEFAULT_PROJECT_CAP_USD;
+  return Number.isFinite(n) && n > 0 ? Math.min(n, MAX_PROJECT_CAP_USD) : DEFAULT_PROJECT_CAP_USD;
 }
 export function monthKey(d: Date = new Date()): string {
   return d.toISOString().slice(0, 7); // UTC 'YYYY-MM' — sayaçlar ay anahtarıyla sıfırlanır
