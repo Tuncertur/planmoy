@@ -16,7 +16,14 @@ document.documentElement.dataset["theme"] = qs.get("tema") ?? "glass"; // ThemeS
 const ekran: Record<string, ReactElement> = {
   kesif: <DiscoverScreen userId={U} />,
   seyahat: <TravelPlacesScreen userId={U} category="hotel" title="Oteller" />,
-  bugun: <TodayHighlights userId={U} />,
+  // Bugün kartları yalnız önbellekten okur (otomatik akış ücretsiz, canlıda önbellek boş). Gerçek akışta liste,
+  // kullanıcı Seyahat ekranında "Yenile"ye basınca dolar; iki bileşen aynı paylaşımlı depoyu kullanır.
+  bugun: (
+    <>
+      <div data-bolum="bugun-kartlari"><TodayHighlights userId={U} /></div>
+      <TravelPlacesScreen userId={U} category="hotel" title="Oteller" />
+    </>
+  ),
   "otomatik-tamamlama": <DistrictSearch userId={U} wide />,
 };
 createRoot(document.getElementById("root")!).render(

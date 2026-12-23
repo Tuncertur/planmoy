@@ -25,7 +25,8 @@ with s as (
          (o.name ~ '^[A-Za-z0-9_-]+/[0-9]+\.jpg$')                 as desen,
          exists (select 1 from place_photos_cache c, jsonb_array_elements_text(c.photo_urls) u
                  where c.place_id = split_part(o.name, '/', 1)
-                   and u.value like '%/object/public/place-photos/' || o.name) as onbellekte
+                   -- birebir son ek karşılaştırması (LIKE değil: '_' ve '%' joker sayılmaz)
+                   and right(u.value, length('/object/public/place-photos/' || o.name)) = '/object/public/place-photos/' || o.name) as onbellekte
   from storage.objects o
   where o.bucket_id = 'place-photos'
 )
@@ -38,6 +39,23 @@ select case when sunucu and desen and onbellekte then 'GOOGLE (uc kanit)'
 from s
 group by 1
 order by 1;
+
+-- 2b) "ELLE BAK" dosyalarının TEK TEK listesi ve nedeni (silme listesine girmezler; elle incelenir).
+with s as (
+  select o.name, o.owner is not null as kullanici, o.created_at,
+         not (o.name ~ '^[A-Za-z0-9_-]+/[0-9]+\.jpg$') as desen_disi,
+         not exists (select 1 from place_photos_cache c, jsonb_array_elements_text(c.photo_urls) u
+                     where c.place_id = split_part(o.name, '/', 1)
+                       and right(u.value, length('/object/public/place-photos/' || o.name)) = '/object/public/place-photos/' || o.name) as onbellekte_yok
+  from storage.objects o
+  where o.bucket_id = 'place-photos'
+)
+select 'ELLE BAK' as sinif, name, concat_ws(',', case when kullanici then 'kullanici-yuklemesi' end,
+       case when desen_disi then 'desen-disi' end, case when onbellekte_yok then 'onbellekte-yok' end) as neden, created_at
+from s
+where kullanici or desen_disi or onbellekte_yok
+order by name
+limit 2000;
 
 -- 3) Gardırop ve diğer kovalar: Google temizliğinin DOKUNMAYACAĞI veriler (yalnız sayım).
 select bucket_id, count(*) as dosya, count(distinct owner) as farkli_kullanici

@@ -31,6 +31,7 @@ const server = createServer((req, res) => {
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const BASE = `http://127.0.0.1:${server.address().port}/`;
 
+let aramalar = [];
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
 const YAZAR = "Ayşe Testyazar";
 const place = (id, category) => ({
@@ -51,8 +52,15 @@ async function taklit(route) {
   if (u.pathname.endsWith("/functions/v1/places-autocomplete")) return json({ ok: true, suggestions: [{ text: "Qwertyxburg, Testland" }, { text: "Qwertyx Bay" }] });
   if (u.pathname.endsWith("/functions/v1/discover")) {
     let body = {}; try { body = JSON.parse(req.postData() ?? "{}"); } catch { /* boş */ }
-    if (Array.isArray(body.categories)) return json({ ok: true, radiusKm: 50, groups: { hotel: [place("h1", "hotel")], restaurant: [place("r1", "restaurant")], places: [place("p1", "places")] } });
-    return json({ ok: true, radiusKm: 50, places: [place("d1", body.category ?? "restaurant")] });
+    // Gerçek discover (PR #62) ile aynı: otomatik akış (cacheOnly) önbelleği okumaz, boş liste + searchNeeded döner;
+    // yalnız kullanıcının açık "Yenile" isteği (cacheOnly yok/false) Google sonucu getirir.
+    aramalar.push(body.cacheOnly === true ? "otomatik" : "yenile");
+    if (Array.isArray(body.categories)) {
+      if (body.cacheOnly === true) return json({ ok: true, radiusKm: 50, groups: { hotel: [], restaurant: [], places: [] }, searchNeeded: ["hotel", "restaurant", "places"] });
+      return json({ ok: true, radiusKm: 50, groups: { hotel: [place("h1", "hotel")], restaurant: [place("r1", "restaurant")], places: [place("p1", "places")] }, searchNeeded: [] });
+    }
+    if (body.cacheOnly === true) return json({ ok: true, radiusKm: 50, places: [], searchNeeded: [body.category ?? "restaurant"] });
+    return json({ ok: true, radiusKm: 50, places: [place("d1", body.category ?? "restaurant")], searchNeeded: [] });
   }
   if (u.pathname.startsWith("/functions/v1/")) return json({ ok: false, reason: "test" });
   if (u.pathname.startsWith("/rest/v1/")) {
@@ -78,11 +86,14 @@ const OLC = (el) => {
     }
   }
   const line = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.3;
-  const ust = document.elementFromPoint(r.left + Math.min(r.width, 40) / 2, r.top + r.height / 2);
+  // Örtülme: yazının GERÇEK kutusu (Range) üzerinde 5 nokta; hepsi atfın kendisine düşmeli (kısmi örtülme de yakalanır).
+  const rg = document.createRange(); rg.selectNodeContents(el); const tr = rg.getBoundingClientRect();
+  const noktalar = [0.04, 0.25, 0.5, 0.75, 0.96].map((f) => [tr.left + tr.width * f, tr.top + tr.height / 2]);
+  const ortulu = noktalar.filter(([x, y]) => { const u = document.elementFromPoint(x, y); return !u || !(u === el || el.contains(u)); }).length;
   return {
     metin: el.textContent.trim(), translate: el.getAttribute("translate"), font: cs.fontSize, renk: cs.color, tek_satir: r.height > 0 && r.height <= line * 1.5,
     ekranda: r.width > 0 && r.height > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight,
-    gizli, kirpilan, ustte: !!ust && (ust === el || el.contains(ust)),
+    gizli, kirpilan, ustte: tr.width > 0 && ortulu === 0,
   };
 };
 
@@ -117,6 +128,19 @@ for (const tema of TEMALAR) for (const [yuzey, fotoBekle] of Object.entries(YUZE
   page.on("pageerror", (e) => errors.push(String(e.message).slice(0, 160)));
   await page.route("**/*", taklit);
   await page.goto(`${BASE}?yuzey=${yuzey}&tema=${tema}`, { waitUntil: "load" });
+  aramalar = [];
+  if (yuzey !== "otomatik-tamamlama") {
+    // 1) Otomatik akış: canlıdaki gibi boş liste → Google içeriği yok, atıf da yok (sahte dolu liste yok).
+    const yenile = page.getByRole("button", { name: /^\s*(Yenile|Refresh)\s*$/ }).first();
+    await yenile.waitFor({ timeout: 15000 });
+    await page.waitForTimeout(500);
+    if (await page.locator('[data-testid="google-maps-attribution"]').count()) fails.push(`${tema}/${yuzey}: Yenile'den önce (liste boşken) atıf var`);
+    if (!aramalar.includes("otomatik")) fails.push(`${tema}/${yuzey}: otomatik akış cacheOnly istemedi`);
+    // 2) Kullanıcı "Yenile"ye basar → tek açık arama → Google sonuçları + atıf.
+    await yenile.click();
+    if (!aramalar.includes("yenile")) await page.waitForTimeout(500);
+    if (!aramalar.includes("yenile")) fails.push(`${tema}/${yuzey}: Yenile açık arama yapmadı`);
+  }
   if (yuzey === "otomatik-tamamlama") {
     const input = page.getByLabel(/Konum|Location/).first();
     await input.click();
@@ -125,7 +149,8 @@ for (const tema of TEMALAR) for (const [yuzey, fotoBekle] of Object.entries(YUZE
   }
   await page.waitForTimeout(300);
   await page.evaluate(() => document.getAnimations().forEach((a) => { try { a.finish(); } catch { /* sonsuz animasyon */ } })); // giriş animasyonu (opaklık 0→1) bitsin
-  const atif = page.locator('[data-testid="google-maps-attribution"]');
+  const kapsam = yuzey === "bugun" ? page.locator('[data-bolum="bugun-kartlari"]') : page.locator("[data-yuzey]");
+  const atif = kapsam.locator('[data-testid="google-maps-attribution"]');
   try { await atif.first().waitFor({ state: "attached", timeout: 15000 }); } catch { fails.push(`${tema}/${yuzey}: "Google Maps" atfı çizilmedi`); }
   for (const h of await atif.elementHandles()) rows.push({ tema, yuzey, tur: "google-maps", ...(await h.evaluate(OLC)), kontrast: await pikselKontrast(page, h) });
   if (fotoBekle) {
