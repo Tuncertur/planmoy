@@ -178,7 +178,7 @@ export function DistrictSearch({ userId, wide = false, onDone }: { userId: strin
           )}
           {showSearch && showAutocompleteAttribution(localMatch, results.length) && (
             <div style={{ padding: "0 14px 8px" }}>
-              <GoogleMapsAttribution />
+              <GoogleMapsAttribution onDark />
             </div>
           )}
           {showSearch && !localMatch && status !== "done" && (

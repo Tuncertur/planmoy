@@ -15,17 +15,27 @@ from storage.objects
 group by bucket_id
 order by bucket_id;
 
--- 2) place-photos sınıflandırması. Google içeriği = discover'ın yazdığı "<place_id>/<n>.jpg" düzeni + owner null.
---    Bu düzene uymayan ya da bir kullanıcıya ait dosya "ELLE BAK" sayılır ve silme listesine girmez.
-select case
-         when owner is null and name ~ '^[A-Za-z0-9_-]+/[0-9]+\.jpg$' then 'GOOGLE (discover onbellegi)'
-         else 'ELLE BAK (google oldugu kanitlanmadi)'
-       end as sinif,
+-- 2) place-photos sınıflandırması. "GOOGLE" yalnız ÜÇ kanıt birlikteyse: (a) sunucu yüklemesi (owner null),
+--    (b) discover'ın yazdığı "<place_id>/<n>.jpg" düzeni, (c) place_photos_cache'te o place_id satırının photo_urls'i
+--    BU dosyanın herkese açık yolunu içeriyor (discover yükleyip kendi önbelleğine yazdığı adres). Biri eksikse "ELLE BAK":
+--    silme listesine girmez, tek tek incelenir. Desen tek başına kanıt sayılmaz (denetçi a716cb2).
+with s as (
+  select o.name,
+         (o.owner is null)                                         as sunucu,
+         (o.name ~ '^[A-Za-z0-9_-]+/[0-9]+\.jpg$')                 as desen,
+         exists (select 1 from place_photos_cache c, jsonb_array_elements_text(c.photo_urls) u
+                 where c.place_id = split_part(o.name, '/', 1)
+                   and u.value like '%/object/public/place-photos/' || o.name) as onbellekte
+  from storage.objects o
+  where o.bucket_id = 'place-photos'
+)
+select case when sunucu and desen and onbellekte then 'GOOGLE (uc kanit)'
+            else 'ELLE BAK (google oldugu kanitlanmadi)' end as sinif,
        count(*) as dosya,
-       count(*) filter (where c.place_id is not null) as onbellek_satiriyla_eslesen
-from storage.objects o
-left join place_photos_cache c on c.place_id = split_part(o.name, '/', 1)
-where o.bucket_id = 'place-photos'
+       count(*) filter (where not sunucu)    as kullanici_yuklemesi,
+       count(*) filter (where not desen)     as desen_disi,
+       count(*) filter (where not onbellekte) as onbellekte_yok
+from s
 group by 1
 order by 1;
 

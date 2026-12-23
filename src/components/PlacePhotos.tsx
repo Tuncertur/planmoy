@@ -13,7 +13,7 @@ export function PlacePhotos({ photos, credits, alt }: { photos?: string[]; credi
         ))}
       </div>
       {names.length > 0 && (
-        <p className="px-4 pt-1 text-[10px] text-[var(--color-mist-500)]" data-testid="photo-credit">
+        <p className="gm-credit px-4 pt-1 text-xs" data-testid="photo-credit">
           {tt({ tr: "Fotoğraf", en: "Photo" })}:{" "}
           {names.map((c, i) => (
             <span key={`${c.name}-${i}`}>

@@ -168,3 +168,14 @@ html, body, #root { min-height: 100%; }
 .ai-usage-detail dd { margin:2px 0 0; font-size:14px; font-weight:800; }
 .ai-usage-retry { margin-top:8px; padding:6px 12px; border:1px solid var(--border); border-radius:8px; background:transparent; font:inherit; font-size:11px; cursor:pointer; }
 @media (prefers-reduced-motion:reduce) { .ai-usage-bar i { transition:none; } }
+
+/* 24.12 Google Places atıf rengi (izinli renkler: beyaz, #1F1F1F, #5E5E5E). Seçici, temaların "p" kurallarından
+   daha belirgin (0,3,1) ve !important: tema rengi atfı soldurmaz. Açık zeminli temalar: ocean, sun, violet (render testi ölçer).
+   gm-credit: fotoğraf yazarı satırı aynı renk kuralıyla okunur kalır. */
+html[data-theme] .gm-attr.gm-attr, html[data-theme] .gm-credit.gm-credit { color: #FFFFFF !important; }
+html[data-theme="ocean"] .gm-attr.gm-attr, html[data-theme="sun"] .gm-attr.gm-attr, html[data-theme="violet"] .gm-attr.gm-attr,
+html[data-theme="ocean"] .gm-credit.gm-credit, html[data-theme="sun"] .gm-credit.gm-credit, html[data-theme="violet"] .gm-credit.gm-credit { color: #1F1F1F !important; }
+/* Koyu temalarda yazar satırının arkası hafif koyulaştırılır (orta tonlu kart zemininde 4.5:1 altına düşmesin). */
+html[data-theme] .gm-credit.gm-credit { background-color: rgba(0, 0, 0, 0.35); padding-bottom: 2px; }
+html[data-theme="ocean"] .gm-credit.gm-credit, html[data-theme="sun"] .gm-credit.gm-credit, html[data-theme="violet"] .gm-credit.gm-credit { background-color: transparent; }
+html[data-theme] .gm-attr.gm-attr-on-dark { color: #FFFFFF !important; }

@@ -1,78 +1,163 @@
-// Planmoy — "Google Maps" atfı gerçek render testi (Chromium, 360px genişlik). Merkez 24.12 #62 şartı:
-// 12–16px, tek satır, translate="no", izinli renk, zeminle ≥4.5:1 kontrast; otomatik tamamlamada Google önerisi varken atıf görünür.
-// Ağ yok: sahte Supabase adresi, istekler Playwright ile taklit edilir. Çalıştırma: npm run test:atif (playwright gerekir).
+// Planmoy — Google atıf render testi (Chromium, 360px). Merkez 24.12 #62 + denetçi a716cb2:
+// GERÇEK ekranlar (Keşfet, Seyahat/Oteller, Bugün kartları, otomatik tamamlama) çizilir; her yüzeyde "Google Maps" atfı
+// 12–16px, tek satır, translate="no", izinli renk, zeminle ≥4.5:1 kontrast ve GERÇEKTEN görünür (ekranda, kırpılmamış,
+// gizli değil, üstü örtülmemiş). Mekân fotoğrafı olan yüzeylerde fotoğraf yazarı atfı da görünür.
+// Ağ yok: sahte Supabase adresi; tüm istekler Playwright ile taklit edilir. Çalıştırma: npm run test:atif
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
 import { execSync } from "node:child_process";
 import { createServer } from "node:http";
-import { readFileSync, existsSync, rmSync } from "node:fs";
-import { join, extname } from "node:path";
+import { readFileSync, existsSync, rmSync, statSync } from "node:fs";
+import { join, extname, resolve, sep } from "node:path";
 
-const OUT = join(process.cwd(), ".test-dist-atif");
+const OUT = resolve(process.cwd(), ".test-dist-atif");
 rmSync(OUT, { recursive: true, force: true });
 execSync(`npx vite build tests/render/atif --config vite.config.ts --outDir ${OUT} --emptyOutDir --base ./`, {
   stdio: "pipe",
   env: { ...process.env, VITE_SUPABASE_URL: "http://127.0.0.1:9", VITE_SUPABASE_ANON_KEY: "test-anon-key" },
 });
-const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2" };
+const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml" };
+const INDEX = join(OUT, "index.html");
 const server = createServer((req, res) => {
-  const p = decodeURIComponent((req.url ?? "/").split("?")[0]);
-  let f = join(OUT, p);
-  if (!existsSync(f) || p.endsWith("/")) f = join(OUT, "index.html");
-  res.setHeader("content-type", MIME[extname(f)] ?? "application/octet-stream");
-  res.end(readFileSync(f));
+  let p;
+  try { p = decodeURIComponent((req.url ?? "/").split("?")[0]); } catch { res.statusCode = 400; return res.end(); }
+  const f = resolve(OUT, "." + p);
+  // Dosya yolu sınırı: OUT dışına (../ vb.) çıkan istek reddedilir.
+  if (f !== OUT && !f.startsWith(OUT + sep)) { res.statusCode = 403; return res.end(); }
+  const file = existsSync(f) && statSync(f).isFile() ? f : INDEX; // SPA geri dönüşü
+  res.setHeader("content-type", MIME[extname(file)] ?? "application/octet-stream");
+  res.end(readFileSync(file));
 });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
-const URL_ = `http://127.0.0.1:${server.address().port}/`;
+const BASE = `http://127.0.0.1:${server.address().port}/`;
+
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
+const YAZAR = "Ayşe Testyazar";
+const place = (id, category) => ({
+  id, name: `Test ${category} ${id}`, address: "Tverskaya 1, Moskova", phone: null, priceLevel: null, rating: 4.5, userRatingCount: 10,
+  distanceMeters: 900, mapsUrl: "https://maps.google.com/?cid=1", websiteUrl: null, category,
+  photos: ["https://places.googleapis.example/foto.jpg"], photoCredits: [{ name: YAZAR, uri: "https://maps.google.com/maps/contrib/1" }],
+});
+async function taklit(route) {
+  const req = route.request();
+  const u = new URL(req.url());
+  if (req.url().startsWith(BASE)) return route.continue(); // test sunucusunun kendi dosyaları
+  if (u.hostname !== "127.0.0.1" || u.port !== "9") {
+    if (req.resourceType() === "image") return route.fulfill({ status: 200, contentType: "image/png", body: PNG });
+    return route.abort();
+  }
+  const json = (o) => route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(o) });
+  if (req.method() === "OPTIONS") return route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" } });
+  if (u.pathname.endsWith("/functions/v1/places-autocomplete")) return json({ ok: true, suggestions: [{ text: "Qwertyxburg, Testland" }, { text: "Qwertyx Bay" }] });
+  if (u.pathname.endsWith("/functions/v1/discover")) {
+    let body = {}; try { body = JSON.parse(req.postData() ?? "{}"); } catch { /* boş */ }
+    if (Array.isArray(body.categories)) return json({ ok: true, radiusKm: 50, groups: { hotel: [place("h1", "hotel")], restaurant: [place("r1", "restaurant")], places: [place("p1", "places")] } });
+    return json({ ok: true, radiusKm: 50, places: [place("d1", body.category ?? "restaurant")] });
+  }
+  if (u.pathname.startsWith("/functions/v1/")) return json({ ok: false, reason: "test" });
+  if (u.pathname.startsWith("/rest/v1/")) {
+    const tek = (req.headers()["accept"] ?? "").includes("vnd.pgrst.object");
+    const row = u.pathname.endsWith("/subscriptions") ? { plan: "personal", status: "active" } : u.pathname.endsWith("/user_preferences") ? { manual_address: "Moskova" } : null;
+    if (tek) return row ? json(row) : route.fulfill({ status: 406, contentType: "application/json", body: "{}" });
+    return json(row ? [row] : []);
+  }
+  return json({});
+}
+
+const OLC = (el) => {
+  const cs = getComputedStyle(el);
+  el.scrollIntoView({ block: "center", inline: "nearest" });
+  const r = el.getBoundingClientRect();
+  let gizli = null, kirpilan = null;
+  for (let n = el; n; n = n.parentElement) {
+    const s = getComputedStyle(n);
+    if (s.display === "none" || s.visibility !== "visible" || +s.opacity < 0.5) gizli ??= n.tagName;
+    if (n !== el && (s.overflowX !== "visible" || s.overflowY !== "visible")) {
+      const p = n.getBoundingClientRect();
+      if (r.left < p.left - 0.5 || r.right > p.right + 0.5 || r.top < p.top - 0.5 || r.bottom > p.bottom + 0.5) kirpilan ??= n.tagName;
+    }
+  }
+  const line = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.3;
+  const ust = document.elementFromPoint(r.left + Math.min(r.width, 40) / 2, r.top + r.height / 2);
+  return {
+    metin: el.textContent.trim(), translate: el.getAttribute("translate"), font: cs.fontSize, renk: cs.color, tek_satir: r.height > 0 && r.height <= line * 1.5,
+    ekranda: r.width > 0 && r.height > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight,
+    gizli, kirpilan, ustte: !!ust && (ust === el || el.contains(ust)),
+  };
+};
+
+// Kontrast GERÇEK piksellerden: metin şeffaf yapılıp atfın arkası çekilir; metin rengi ile arka planın
+// en kötü %5'lik dilimi (gradyan, yıldız deseni dahil) arasındaki oran ölçülür. Renk biçimi (oklch vb.) tuvalde çözülür.
+async function pikselKontrast(page, h) {
+  const renk = await h.evaluate((el) => getComputedStyle(el).color);
+  await h.evaluate((el) => { el.dataset.eskiRenk = el.style.color; el.style.setProperty("color", "transparent", "important"); el.querySelectorAll("*").forEach((c) => c.style.setProperty("color", "transparent", "important")); });
+  const png = (await h.screenshot()).toString("base64");
+  await h.evaluate((el) => { el.style.removeProperty("color"); el.querySelectorAll("*").forEach((c) => c.style.removeProperty("color")); });
+  return page.evaluate(async ({ png, renk }) => {
+    const L = (r, g, b) => { const f = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+    const cv = document.createElement("canvas"); const cx = cv.getContext("2d", { willReadFrequently: true });
+    cv.width = cv.height = 1; cx.fillStyle = renk; cx.fillRect(0, 0, 1, 1); const t = cx.getImageData(0, 0, 1, 1).data; const lt = L(t[0], t[1], t[2]);
+    const img = new Image(); img.src = "data:image/png;base64," + png; await img.decode();
+    cv.width = img.width; cv.height = img.height; cx.drawImage(img, 0, 0);
+    const d = cx.getImageData(0, 0, cv.width, cv.height).data; const oran = [];
+    for (let i = 0; i < d.length; i += 4) { const lb = L(d[i], d[i + 1], d[i + 2]); const [a, b] = lt > lb ? [lt, lb] : [lb, lt]; oran.push((a + 0.05) / (b + 0.05)); }
+    oran.sort((a, b) => a - b);
+    return +oran[Math.floor(oran.length * 0.05)].toFixed(2);
+  }, { png, renk });
+}
 
 const browser = await chromium.launch();
-const ctx = await browser.newContext({ viewport: { width: 360, height: 740 } });
-const page = await ctx.newPage();
-const errors = [];
-page.on("pageerror", (e) => errors.push(String(e.message).slice(0, 160)));
-await page.route("http://127.0.0.1:9/**", (route) => {
-  const u = route.request().url();
-  if (u.includes("/functions/v1/places-autocomplete")) {
-    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, suggestions: [{ text: "Qwertyxburg, Testland" }, { text: "Qwertyx Bay" }] }) });
+const rows = [], fails = [];
+const YUZEYLER = { kesif: true, seyahat: true, bugun: false, "otomatik-tamamlama": false }; // değer: fotoğraf yazarı beklenir mi
+const TEMALAR = ["glass", "violet", "orbit", "ocean", "mono", "sun", "aurora"]; // ThemeSwitcher.tsx ile aynı liste
+for (const tema of TEMALAR) for (const [yuzey, fotoBekle] of Object.entries(YUZEYLER)) {
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, geolocation: { latitude: 55.7558, longitude: 37.6173 }, permissions: ["geolocation"] });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e.message).slice(0, 160)));
+  await page.route("**/*", taklit);
+  await page.goto(`${BASE}?yuzey=${yuzey}&tema=${tema}`, { waitUntil: "load" });
+  if (yuzey === "otomatik-tamamlama") {
+    const input = page.getByLabel(/Konum|Location/).first();
+    await input.click();
+    await input.fill("Qwertyx");
+    await page.getByText("Qwertyxburg, Testland").waitFor({ timeout: 10000 });
   }
-  return route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
-});
-await page.goto(URL_, { waitUntil: "load" });
-const input = page.getByLabel(/Konum|Location/).first();
-await input.click();
-await input.fill("Qwertyx");
-await page.getByText("Qwertyxburg, Testland").waitFor({ timeout: 10000 });
-
-const rows = await page.$$eval('[data-testid="google-maps-attribution"]', (els) => els.map((el) => {
-  const cs = getComputedStyle(el);
-  const r = el.getBoundingClientRect();
-  const lum = (rgb) => { const m = rgb.match(/[\d.]+/g).slice(0, 3).map((v) => +v / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]; };
-  let bg = null;
-  for (let n = el; n; n = n.parentElement) { const b = getComputedStyle(n).backgroundColor; const a = b.match(/[\d.]+/g); if (a && (a.length < 4 || +a[3] > 0.9)) { bg = b; break; } }
-  if (!bg) bg = "rgb(255, 255, 255)"; // şeffaf zincir = tarayıcı beyazı (en kötü durum)
-  const [x, y] = [lum(cs.color), lum(bg)].sort((m, n) => n - m);
-  const line = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.3;
-  return {
-    yuzey: el.closest("[data-yuzey]")?.getAttribute("data-yuzey") ?? "?",
-    metin: el.textContent, translate: el.getAttribute("translate"), font: cs.fontSize, renk: cs.color, zemin: bg,
-    kontrast: +((x + 0.05) / (y + 0.05)).toFixed(2), tek_satir: r.height <= line * 1.5, ekranda: r.width > 0 && r.left >= 0 && r.right <= innerWidth,
-  };
-}));
+  await page.waitForTimeout(300);
+  await page.evaluate(() => document.getAnimations().forEach((a) => { try { a.finish(); } catch { /* sonsuz animasyon */ } })); // giriş animasyonu (opaklık 0→1) bitsin
+  const atif = page.locator('[data-testid="google-maps-attribution"]');
+  try { await atif.first().waitFor({ state: "attached", timeout: 15000 }); } catch { fails.push(`${tema}/${yuzey}: "Google Maps" atfı çizilmedi`); }
+  for (const h of await atif.elementHandles()) rows.push({ tema, yuzey, tur: "google-maps", ...(await h.evaluate(OLC)), kontrast: await pikselKontrast(page, h) });
+  if (fotoBekle) {
+    const kredi = page.locator('[data-testid="photo-credit"]');
+    try { await kredi.first().waitFor({ state: "attached", timeout: 10000 }); } catch { fails.push(`${tema}/${yuzey}: fotoğraf yazarı atfı çizilmedi`); }
+    for (const h of await kredi.elementHandles()) rows.push({ tema, yuzey, tur: "foto-yazar", ...(await h.evaluate(OLC)), kontrast: await pikselKontrast(page, h) });
+  }
+  if (errors.length) fails.push(`${tema}/${yuzey}: JS hatası: ${errors[0]}`);
+  await ctx.close();
+}
 await browser.close();
 server.close();
-console.table(rows);
-const fails = [];
-for (const yuzey of ["kesif-listesi", "bugun-karti", "otomatik-tamamlama"]) if (!rows.some((r) => r.yuzey === yuzey)) fails.push(`${yuzey}: atıf yok`);
+console.table(rows.map(({ tema, yuzey, tur, renk, font, kontrast, tek_satir, ekranda, gizli, kirpilan, ustte }) => ({ tema, yuzey, tur, renk, font, kontrast, tek_satir, ekranda, gizli, kirpilan, ustte })));
 for (const r of rows) {
+  const ad = `${r.tema}/${r.yuzey}/${r.tur}`;
+  if (!r.ekranda) fails.push(`${ad}: 360x740 ekrana sığmıyor`);
+  if (r.gizli) fails.push(`${ad}: gizli (${r.gizli})`);
+  if (r.kirpilan) fails.push(`${ad}: kırpılıyor (${r.kirpilan})`);
+  if (!r.ustte) fails.push(`${ad}: üstü başka öğeyle örtülü`);
+  if (r.tur === "foto-yazar") {
+    if (!r.metin.includes(YAZAR)) fails.push(`${ad}: yazar adı yok`);
+    if (parseFloat(r.font) < 12) fails.push(`${ad}: yazı ${r.font}`);
+    if (r.kontrast < 4.5) fails.push(`${ad}: kontrast ${r.kontrast}`);
+    continue;
+  }
   const px = parseFloat(r.font);
-  if (r.metin !== "Google Maps") fails.push(`${r.yuzey}: metin "${r.metin}"`);
-  if (r.translate !== "no") fails.push(`${r.yuzey}: translate="no" yok`);
-  if (!(px >= 12 && px <= 16)) fails.push(`${r.yuzey}: yazı ${r.font}`);
-  if (!["rgb(255, 255, 255)", "rgb(31, 31, 31)", "rgb(94, 94, 94)"].includes(r.renk)) fails.push(`${r.yuzey}: renk ${r.renk}`);
-  if (r.kontrast < 4.5) fails.push(`${r.yuzey}: kontrast ${r.kontrast}`);
-  if (!r.tek_satir) fails.push(`${r.yuzey}: birden çok satır`);
-  if (!r.ekranda) fails.push(`${r.yuzey}: 360px ekrana sığmıyor`);
+  if (r.metin !== "Google Maps") fails.push(`${ad}: metin "${r.metin}"`);
+  if (r.translate !== "no") fails.push(`${ad}: translate="no" yok`);
+  if (!(px >= 12 && px <= 16)) fails.push(`${ad}: yazı ${r.font}`);
+  if (!["rgb(255, 255, 255)", "rgb(31, 31, 31)", "rgb(94, 94, 94)"].includes(r.renk)) fails.push(`${ad}: renk ${r.renk}`);
+  if (r.kontrast < 4.5) fails.push(`${ad}: kontrast ${r.kontrast}`);
+  if (!r.tek_satir) fails.push(`${ad}: birden çok satır`);
 }
-if (errors.length) fails.push(`JS hatası: ${errors[0]}`);
 if (fails.length) { console.error("ATIF RENDER TESTI BASARISIZ:\n- " + fails.join("\n- ")); process.exit(1); }
-console.log(`ATIF RENDER TESTI GECTI (${rows.length} atıf, 360px)`);
+console.log(`ATIF RENDER TESTI GECTI (${rows.length} atıf, 4 gerçek yüzey x 7 tema, 360px)`);

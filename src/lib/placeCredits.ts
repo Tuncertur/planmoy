@@ -28,10 +28,10 @@ export function showGoogleMapsAttribution(count: number): boolean {
 
 /** Google metin atfı biçimi (resmi şart 12–16sp; en okunur uç 16). */
 export const ATTRIBUTION_FONT_PX = 16;
-export type AttributionTone = "dark" | "light";
-/** Koyu zeminde beyaz, açık zeminde #1F1F1F (Google'ın izin verdiği renkler). */
-export function attributionColor(tone: AttributionTone): string {
-  return tone === "dark" ? "#FFFFFF" : "#1F1F1F";
+/** Açık zeminli temalar: atıf #1F1F1F; diğerleri beyaz (index.css .gm-attr ile aynı liste). */
+export const LIGHT_THEMES = ["ocean", "sun", "violet"] as const;
+export function attributionColor(theme: string): string {
+  return (LIGHT_THEMES as readonly string[]).includes(theme) ? "#1F1F1F" : "#FFFFFF";
 }
 
 /** WCAG göreli parlaklık kontrastı (#rrggbb). */
