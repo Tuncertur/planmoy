@@ -5,16 +5,15 @@ export type PhotoCredit = { name: string; uri: string | null };
 
 const GOOGLE_HOST = /^(?:[a-z0-9-]+\.)*google\.com$/i;
 
-/** Google fotoğraf nesnesinin TÜM yazar atıfları (en çok 5). Bağlantı yalnız https ve google.com alan adındaysa kalır. */
+/** Google fotoğraf nesnesinin TÜM yazar atıfları (kısaltılmaz). Bağlantı yalnız https ve google.com alan adındaysa kalır. */
 export function photoCredits(photo: unknown): PhotoCredit[] {
   const list = photo && typeof photo === "object" ? (photo as { authorAttributions?: unknown }).authorAttributions : null;
   if (!Array.isArray(list)) return [];
   const out: PhotoCredit[] = [];
   for (const a of list) {
-    if (out.length >= 5) break;
     if (!a || typeof a !== "object") continue;
     const raw = (a as { displayName?: unknown }).displayName;
-    const name = typeof raw === "string" ? raw.trim().slice(0, 80) : "";
+    const name = typeof raw === "string" ? raw.trim() : "";
     if (!name) continue;
     const u = (a as { uri?: unknown }).uri;
     let uri: string | null = null;

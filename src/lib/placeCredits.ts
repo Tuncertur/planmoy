@@ -3,11 +3,10 @@ export type PhotoCredit = { name: string; uri: string | null };
 
 const GOOGLE_HOST = /^(?:[a-z0-9-]+\.)*google\.com$/i;
 
-/** Gösterilecek yazar atıfları: boş adlar düşer, en çok 5; bağlantı yalnız https + google.com ise kalır. */
+/** Gösterilecek yazar atıfları: boş adlar düşer, kısaltılmaz; bağlantı yalnız https + google.com ise kalır. */
 export function visibleCredits(credits: readonly (PhotoCredit | null | undefined)[] | undefined): PhotoCredit[] {
   const out: PhotoCredit[] = [];
   for (const c of credits ?? []) {
-    if (out.length >= 5) break;
     const name = typeof c?.name === "string" ? c.name.trim() : "";
     if (!name) continue;
     let uri: string | null = null;

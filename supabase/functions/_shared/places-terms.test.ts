@@ -13,7 +13,9 @@ test("yazar atfı: tüm yazarlar, protokolsüz bağlantı https olur, başka ala
   assert.deepEqual(photoCredits({ authorAttributions: [] }), []);
   assert.deepEqual(photoCredits(null), []);
   assert.deepEqual(photoCredits({ authorAttributions: [{ displayName: "" }, { displayName: "B" }] }), [{ name: "B", uri: null }]);
-  assert.equal(photoCredits({ authorAttributions: [{ displayName: "a".repeat(200) }] })[0].name.length, 80);
+  // Atıf kısaltılmaz: uzun ad ve çok yazar olduğu gibi kalır.
+  assert.equal(photoCredits({ authorAttributions: [{ displayName: "a".repeat(200) }] })[0].name.length, 200);
+  assert.equal(photoCredits({ authorAttributions: Array.from({ length: 8 }, (_, i) => ({ displayName: `k${i}` })) }).length, 8);
 });
 
 test("ücretli arama reddi: aynı istek sürüyorsa 'Yenile' (limit değil); tavan doluysa limit nedeni; denetim hatası limit sayılmaz", () => {
