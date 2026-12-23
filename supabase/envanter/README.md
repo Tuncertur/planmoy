@@ -10,3 +10,4 @@ Silme yapmaz. Sonuç tablosu silme kararından önce Merkez'e ve Tuncer'e göste
 - Not: 100 $ sınırı uygulamanın kendi defterindeki (`paid_api_ledger`) sınırdır; Google faturasıyla mutabakat yapılmadan gerçek harcama garantisi sayılmaz.
 
 Çalıştırma: `psql "$DATABASE_URL" -f google-icerik-envanteri-SALT-OKUNUR.sql` (psql değişkeni kullandığı için Supabase SQL Editor yerine psql). Önbellek adresi yalnız Planmoy'un kendi Storage köküyle birebir eşleşirse kanıt sayılır.
+Arama önbelleği anahtarları çıktıya yazılmaz (eski kodda kullanıcının yazdığı adresten oluşabilir); yalnız kategori ve sayı gösterilir.

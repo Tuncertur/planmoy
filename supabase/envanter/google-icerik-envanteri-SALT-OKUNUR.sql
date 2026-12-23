@@ -83,10 +83,12 @@ select count(*) as satir,
        min(cached_at) as ilk, max(cached_at) as son
 from places_search_cache;
 
--- 6) Anahtar örnekleri (kişisel veri yok: yalnız kategori:şehir:hafta anahtarı ve sonuç sayısı).
-select cache_key, jsonb_array_length(results) as sonuc, cached_at
+-- 6) Arama önbelleği dağılımı: YALNIZ kategori (anahtarın ilk parçası) ve sayı. Anahtarın geri kalanı eski kodda
+--    kullanıcının yazdığı adresten oluşabildiği için çıktıya HİÇ yazılmaz (kişisel veri sızmaz).
+select split_part(cache_key, ':', 1) as kategori, count(*) as satir, sum(jsonb_array_length(results)) as sonuc,
+       min(cached_at) as ilk, max(cached_at) as son
 from places_search_cache
-order by cached_at desc
-limit 60;
+group by 1
+order by 1;
 
 rollback;

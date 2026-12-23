@@ -171,6 +171,12 @@ for (const tema of TEMALAR) for (const [yuzey, fotoBekle] of Object.entries(YUZE
     // HER fotoğraflı kartta yazar atfı: kart sayısı = yazar satırı sayısı; her biri kendi kartı ekrandayken ölçülür.
     for (let i = 0; i < n; i++) {
       const kart = kartlar.nth(i); await merkeze(kart);
+      // Fotoğraf GERÇEKTEN yüklenmiş olmalı (boş kutu yanındaki yazar satırı testi geçirmesin).
+      const yuklu = await kart.locator('[data-testid="place-photos"] img').evaluateAll(async (imgs) => {
+        await Promise.all(imgs.map((im) => (im.complete ? null : new Promise((r) => { im.onload = im.onerror = r; }))));
+        return imgs.length > 0 && imgs.every((im) => im.complete && im.naturalWidth > 0 && im.getBoundingClientRect().height > 0);
+      });
+      if (!yuklu) fails.push(`${tema}/${yuzey}: ${i + 1}. kartta fotoğraf yüklenmedi`);
       const kredi = kart.locator('[data-testid="photo-credit"]');
       if ((await kredi.count()) !== 1) { fails.push(`${tema}/${yuzey}: ${i + 1}. kartta yazar atfı yok`); continue; }
       await olc(await kredi.elementHandle(), "foto-yazar");
@@ -193,6 +199,8 @@ for (const tema of TEMALAR) for (const [yuzey, fotoBekle] of Object.entries(YUZE
     if (say !== 1) fails.push(`${tema}/otomatik-tamamlama: atıf ${say} adet (beklenen 1)`);
     for (const h of await atif.elementHandles()) await olc(h, "google-maps");
   }
+  // Yüzeyin SONUNDA (tüm ölçümler bittikten sonra) yeniden say: geç gelen fazladan ücretli arama da yakalanır.
+  if (yuzey !== "otomatik-tamamlama") { await page.waitForTimeout(1000); const u = aramalar.filter((a) => a === "yenile").length; if (u !== 1) fails.push(`${tema}/${yuzey}: yüzey sonunda ${u} ücretli arama (beklenen 1)`); }
   if (errors.length) fails.push(`${tema}/${yuzey}: JS hatası: ${errors[0]}`);
   await ctx.close();
 }
