@@ -29,7 +29,7 @@ test("sağlayıcı hatası boş listede hata olarak görünür", async () => {
 test("sunucu sağlayıcı hatasını bildirir ve durum kodunu (anahtarsız) loglar; istemciler kullanır", () => {
   const s = src("supabase/functions/discover/index.ts");
   assert.match(s, /providerError = true/);
-  assert.match(s, /console\.error\("\[discover\] places:searchText", response\.status/);
+  assert.match(s, /logProviderError\("\[discover\] places:searchText", response\.status, body\)/);
   assert.match(s, /capReason, searchNeeded, providerError \}/);
   assert.match(src("src/lib/travelDataStore.ts"), /providerError: !!data\.providerError/);
   assert.match(src("src/screens/DiscoverScreen.tsx"), /result\.providerError/);
