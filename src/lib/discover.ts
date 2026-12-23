@@ -11,7 +11,7 @@ export type NearbyPlace = {
   websiteUrl: string | null;
   category: string;
   photos?: string[];
-  photoCredits?: ({ name: string; uri: string | null } | null)[];
+  photoCredits?: { name: string; uri: string | null }[];
 };
 
 export type DiscoverResult =

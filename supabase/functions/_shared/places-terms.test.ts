@@ -3,17 +3,25 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { photoCredit } from "./places-terms.ts";
+import { photoCredits, searchDenialOutcome } from "./places-terms.ts";
 
-test("yazar atfı: ad + Google bağlantısı, protokolsüz bağlantı https olur, başka alan adı düşer", () => {
-  assert.deepEqual(photoCredit({ authorAttributions: [{ displayName: " Ayşe K. ", uri: "//maps.google.com/maps/contrib/123", photoUri: "//lh3.googleusercontent.com/a" }] }),
-    { name: "Ayşe K.", uri: "https://maps.google.com/maps/contrib/123" });
-  assert.deepEqual(photoCredit({ authorAttributions: [{ displayName: "X", uri: "https://evil.example/contrib" }] }), { name: "X", uri: null });
-  assert.deepEqual(photoCredit({ authorAttributions: [{ displayName: "X", uri: "javascript:alert(1)" }] }), { name: "X", uri: null });
-  assert.equal(photoCredit({ authorAttributions: [] }), null);
-  assert.equal(photoCredit(null), null);
-  assert.equal(photoCredit({ authorAttributions: [{ displayName: "" }] }), null);
-  assert.equal(photoCredit({ authorAttributions: [{ displayName: "a".repeat(200) }] })!.name.length, 80);
+test("yazar atfı: tüm yazarlar, protokolsüz bağlantı https olur, başka alan adı ve boş ad düşer", () => {
+  assert.deepEqual(photoCredits({ authorAttributions: [{ displayName: " Ayşe K. ", uri: "//maps.google.com/maps/contrib/123", photoUri: "//lh3.googleusercontent.com/a" }, { displayName: "Ali", uri: "https://www.google.com/maps/contrib/9" }] }),
+    [{ name: "Ayşe K.", uri: "https://maps.google.com/maps/contrib/123" }, { name: "Ali", uri: "https://www.google.com/maps/contrib/9" }]);
+  assert.deepEqual(photoCredits({ authorAttributions: [{ displayName: "X", uri: "https://evil.example/contrib" }] }), [{ name: "X", uri: null }]);
+  assert.deepEqual(photoCredits({ authorAttributions: [{ displayName: "X", uri: "javascript:alert(1)" }] }), [{ name: "X", uri: null }]);
+  assert.deepEqual(photoCredits({ authorAttributions: [] }), []);
+  assert.deepEqual(photoCredits(null), []);
+  assert.deepEqual(photoCredits({ authorAttributions: [{ displayName: "" }, { displayName: "B" }] }), [{ name: "B", uri: null }]);
+  assert.equal(photoCredits({ authorAttributions: [{ displayName: "a".repeat(200) }] })[0].name.length, 80);
+});
+
+test("ücretli arama reddi: aynı istek sürüyorsa 'Yenile' (limit değil); tavan doluysa limit nedeni", () => {
+  assert.deepEqual(searchDenialOutcome("duplicate-request", "free"), { kind: "search-needed" });
+  assert.deepEqual(searchDenialOutcome("project-cap-reached", "solo"), { kind: "cap", capReason: "pool" });
+  assert.deepEqual(searchDenialOutcome("monthly-cost-cap-reached", "free"), { kind: "cap", capReason: "free" });
+  assert.deepEqual(searchDenialOutcome("monthly-cost-cap-reached", "solo"), { kind: "cap", capReason: "user" });
+  assert.deepEqual(searchDenialOutcome("cost-check-failed", "solo"), { kind: "cap", capReason: "user" });
 });
 
 test("discover: fotoğraf ve mekân içeriği kalıcı saklanmaz, anahtar URL'ye konmaz", () => {
@@ -24,6 +32,7 @@ test("discover: fotoğraf ve mekân içeriği kalıcı saklanmaz, anahtar URL'ye
   assert.match(s, /skipHttpRedirect=true/);
   assert.ok(!/key=\$\{apiKey\}/.test(s), "API anahtarı URL sorgusuna konmamalı");
   assert.match(s, /photoCredits/);
+  assert.match(s, /searchDenialOutcome\(searchRes\.reason, plan\)/);
   // Otomatik akış yine ücretli rezervasyondan önce döner.
   assert.ok(s.indexOf("if (cacheOnly)") > 0 && s.indexOf("if (cacheOnly)") < s.indexOf("reservePaidApi(admin, { period,\n      userId: user.id, surface: \"discover-search\""));
 });

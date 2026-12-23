@@ -11,7 +11,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { getEntitlement } from "../_shared/cost-cap.ts";
 import { distanceInMeters } from "../_shared/geo.ts";
 import { logProviderError } from "../_shared/provider-log.ts";
-import { photoCredit, type PhotoCredit } from "../_shared/places-terms.ts";
+import { photoCredits as creditsOf, searchDenialOutcome, type PhotoCredit } from "../_shared/places-terms.ts";
 import { discoverSearchCaps, freeSearchUserCap, idemKeyFor, monthKey, projectCapFromEnv, reservePaidApi, settlePaidApi } from "../_shared/paid-api.ts";
 
 const corsHeaders = {
@@ -111,8 +111,8 @@ serve(async (req) => {
 
   // 24.12 Merkez (Google şartları): fotoğraf saklanmaz. Google'dan kısa ömürlü photoUri istenir (anahtar URL'de değil,
   // başlıkta), yanıtla birlikte yazar atfı döner. Ücret $0.007/adet: rezerve → gerçekleşenle mutabakat; tavan doluysa yok.
-  async function freshPhotos(placeId: string, googlePhotos: any[]): Promise<{ urls: string[]; credits: (PhotoCredit | null)[] }> {
-    const none = { urls: [] as string[], credits: [] as (PhotoCredit | null)[] };
+  async function freshPhotos(placeId: string, googlePhotos: any[]): Promise<{ urls: string[]; credits: PhotoCredit[] }> {
+    const none = { urls: [] as string[], credits: [] as PhotoCredit[] };
     if (!paidAllowed || !googlePhotos.length) return none;
     const photoCount = Math.min(photosPerPlace, googlePhotos.length);
     const photoReserve = 0.007 * photoCount;
@@ -122,7 +122,7 @@ serve(async (req) => {
     });
     if (!photoRes.allowed) return none;
     let fetchedPhotos = 0;
-    const out = { urls: [] as string[], credits: [] as (PhotoCredit | null)[] };
+    const out = { urls: [] as string[], credits: [] as PhotoCredit[] };
     for (let i = 0; i < photoCount; i++) {
       try {
         const name = String(googlePhotos[i]?.name ?? "");
@@ -136,7 +136,7 @@ serve(async (req) => {
         const uri = typeof media?.photoUri === "string" && media.photoUri.startsWith("https://") ? media.photoUri : null;
         if (!uri) continue;
         out.urls.push(uri);
-        out.credits.push(photoCredit(googlePhotos[i]));
+        out.credits.push(...creditsOf(googlePhotos[i]));
       } catch {
         continue;
       }
@@ -173,9 +173,10 @@ serve(async (req) => {
       idemKey: idemKeyFor("discover-search", null, searchKey, Date.now(), 60_000), ...searchCaps,
     });
     if (!searchRes.allowed) {
-      if (searchRes.reason === "duplicate-request") return []; // aynı arama zaten sürüyor: çift ücret yok, limit mesajı da yok
-      capReached = true;
-      capReason = searchRes.reason === "project-cap-reached" ? "pool" : plan === "free" ? "free" : "user";
+      // Aynı arama zaten sürüyorsa çift ücret yok, limit mesajı da yok: istemci "Yenile" gösterir.
+      const outcome = searchDenialOutcome(searchRes.reason, plan);
+      if (outcome.kind === "search-needed") searchNeeded.push(cat);
+      else { capReached = true; capReason = outcome.capReason; }
       return [];
     }
 
