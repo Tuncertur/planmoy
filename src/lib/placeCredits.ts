@@ -25,3 +25,27 @@ export function visibleCredits(credits: readonly (PhotoCredit | null | undefined
 export function showGoogleMapsAttribution(count: number): boolean {
   return count > 0;
 }
+
+/** Google metin atfı biçimi (resmi şart 12–16sp; en okunur uç 16). */
+export const ATTRIBUTION_FONT_PX = 16;
+export type AttributionTone = "dark" | "light";
+/** Koyu zeminde beyaz, açık zeminde #1F1F1F (Google'ın izin verdiği renkler). */
+export function attributionColor(tone: AttributionTone): string {
+  return tone === "dark" ? "#FFFFFF" : "#1F1F1F";
+}
+
+/** WCAG göreli parlaklık kontrastı (#rrggbb). */
+export function contrastRatio(a: string, b: string): number {
+  const lum = (hex: string) => {
+    const n = hex.replace("#", "");
+    const ch = [0, 2, 4].map((i) => parseInt(n.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+  };
+  const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
+  return (x + 0.05) / (y + 0.05);
+}
+
+/** Otomatik tamamlama paneli: Google'dan gelen öneri görünüyorsa atıf zorunlu; yerel şehir listesinde gerekmez. */
+export function showAutocompleteAttribution(localMatch: boolean, googleResultCount: number): boolean {
+  return !localMatch && googleResultCount > 0;
+}

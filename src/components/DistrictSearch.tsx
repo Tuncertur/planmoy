@@ -4,6 +4,8 @@ import { supabase } from "../lib/supabase";
 import { useLocationSource } from "../lib/useLocationSource";
 import { localCitySuggestions } from "../lib/approxCity";
 import { getActiveLang, tt, ttf } from "../lib/i18n";
+import { GoogleMapsAttribution } from "./GoogleMapsAttribution";
+import { showAutocompleteAttribution } from "../lib/placeCredits";
 
 export function DistrictSearch({ userId, wide = false, onDone }: { userId: string; wide?: boolean; onDone?: () => void }) {
   const location = useLocationSource(userId);
@@ -173,6 +175,11 @@ export function DistrictSearch({ userId, wide = false, onDone }: { userId: strin
             >
               {ttf({ tr: "“{x}” konumunu kullan", en: "Use “{x}” as location" }, { x: typed })}
             </button>
+          )}
+          {showSearch && showAutocompleteAttribution(localMatch, results.length) && (
+            <div style={{ padding: "0 14px 8px" }}>
+              <GoogleMapsAttribution />
+            </div>
           )}
           {showSearch && !localMatch && status !== "done" && (
             <p style={{ margin: 0, padding: "6px 14px 10px", fontSize: 12, opacity: 0.75 }}>
