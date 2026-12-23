@@ -32,7 +32,13 @@ export function photoCredits(photo: unknown): PhotoCredit[] {
 }
 
 /** Ücretli arama rezervasyonu reddedildiğinde istemciye ne söyleneceği. Aynı istek zaten sürüyorsa limit değil, "Yenile". */
-export function searchDenialOutcome(reason: string, plan: string): { kind: "search-needed" } | { kind: "cap"; capReason: "pool" | "free" | "user" } {
+/** Maliyet denetimi okunamadıysa ya da istek geçersizse limit değil, "liste getirilemedi" denir (çağrı yine yapılmaz). */
+const CAP_REASONS = new Set(["project-cap-reached", "monthly-cost-cap-reached", "monthly-query-limit-reached", "plan-has-no-paid-api"]);
+export function searchDenialOutcome(reason: string, plan: string):
+  | { kind: "search-needed" }
+  | { kind: "unavailable" }
+  | { kind: "cap"; capReason: "pool" | "free" | "user" } {
   if (reason === "duplicate-request") return { kind: "search-needed" };
+  if (!CAP_REASONS.has(reason)) return { kind: "unavailable" };
   return { kind: "cap", capReason: reason === "project-cap-reached" ? "pool" : plan === "free" ? "free" : "user" };
 }

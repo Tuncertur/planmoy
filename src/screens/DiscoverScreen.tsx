@@ -8,6 +8,7 @@ import { useLocationSource } from "../lib/useLocationSource";
 import { usePlan } from "../lib/usePlan";
 import { PlacePhotos } from "../components/PlacePhotos";
 import { GoogleMapsAttribution } from "../components/GoogleMapsAttribution";
+import { showGoogleMapsAttribution } from "../lib/placeCredits";
 import { getActiveLang, tt } from "../lib/i18n";
 
 const categories = [
@@ -233,7 +234,7 @@ export function DiscoverScreen({ userId }: { userId: string }) {
           </article>
         ))}
       </div>
-      {visible.length > 0 && <GoogleMapsAttribution />}
+      {showGoogleMapsAttribution(visible.length) && <GoogleMapsAttribution />}
     </div>
   );
 }

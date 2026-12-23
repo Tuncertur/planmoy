@@ -1,10 +1,10 @@
 import { tt } from "../lib/i18n";
+import { visibleCredits, type PhotoCredit } from "../lib/placeCredits";
 // Mekan fotoğrafları: Google'ın kısa ömürlü bağlantıları (saklanmaz). 24.12 Google şartı: yazar atfı her fotoğrafta görünür.
-export type PhotoCredit = { name: string; uri: string | null };
 export function PlacePhotos({ photos, credits, alt }: { photos?: string[]; credits?: PhotoCredit[]; alt: string }) {
   if (!photos || photos.length === 0) return null;
   const shown = photos.slice(0, 3);
-  const names = (credits ?? []).filter((c) => !!c && !!c.name).slice(0, 5);
+  const names = visibleCredits(credits);
   return (
     <div className="-mx-4 -mt-4 mb-3 overflow-hidden rounded-t-2xl">
       <div className="flex gap-1" data-testid="place-photos">

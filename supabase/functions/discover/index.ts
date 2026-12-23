@@ -176,6 +176,7 @@ serve(async (req) => {
       // Aynı arama zaten sürüyorsa çift ücret yok, limit mesajı da yok: istemci "Yenile" gösterir.
       const outcome = searchDenialOutcome(searchRes.reason, plan);
       if (outcome.kind === "search-needed") searchNeeded.push(cat);
+      else if (outcome.kind === "unavailable") providerError = true;
       else { capReached = true; capReason = outcome.capReason; }
       return [];
     }

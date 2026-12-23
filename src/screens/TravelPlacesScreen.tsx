@@ -5,6 +5,7 @@ import { useLocationSource } from "../lib/useLocationSource";
 import { usePlan } from "../lib/usePlan";
 import { PlacePhotos } from "../components/PlacePhotos";
 import { GoogleMapsAttribution } from "../components/GoogleMapsAttribution";
+import { showGoogleMapsAttribution } from "../lib/placeCredits";
 import { useTravelData, type TravelPlace } from "../lib/useTravelData";
 import { supabase } from "../lib/supabase";
 import { safeHttpUrl } from "../lib/safeUrl";
@@ -168,7 +169,7 @@ export function TravelPlacesScreen({ userId, category, title }: { userId: string
           <p className="text-sm text-[var(--color-mist-500)]">{ttf({ tr: "Bu bölgede {x} bulunamadı.", en: "No {x} found in this area." }, { x: title.toLocaleLowerCase(getActiveLang()) })}</p>
         )}
       </div>
-      {sorted.length > 0 && <GoogleMapsAttribution />}
+      {showGoogleMapsAttribution(sorted.length) && <GoogleMapsAttribution />}
 
       <p className="text-[10px] text-[var(--color-mist-500)]">
         {tt({

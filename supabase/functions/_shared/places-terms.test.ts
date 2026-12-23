@@ -16,12 +16,14 @@ test("yazar atfı: tüm yazarlar, protokolsüz bağlantı https olur, başka ala
   assert.equal(photoCredits({ authorAttributions: [{ displayName: "a".repeat(200) }] })[0].name.length, 80);
 });
 
-test("ücretli arama reddi: aynı istek sürüyorsa 'Yenile' (limit değil); tavan doluysa limit nedeni", () => {
+test("ücretli arama reddi: aynı istek sürüyorsa 'Yenile' (limit değil); tavan doluysa limit nedeni; denetim hatası limit sayılmaz", () => {
   assert.deepEqual(searchDenialOutcome("duplicate-request", "free"), { kind: "search-needed" });
   assert.deepEqual(searchDenialOutcome("project-cap-reached", "solo"), { kind: "cap", capReason: "pool" });
   assert.deepEqual(searchDenialOutcome("monthly-cost-cap-reached", "free"), { kind: "cap", capReason: "free" });
   assert.deepEqual(searchDenialOutcome("monthly-cost-cap-reached", "solo"), { kind: "cap", capReason: "user" });
-  assert.deepEqual(searchDenialOutcome("cost-check-failed", "solo"), { kind: "cap", capReason: "user" });
+  // Maliyet denetimi okunamadıysa limit değil, "liste getirilemedi" (fail-closed, çağrı yok).
+  assert.deepEqual(searchDenialOutcome("cost-check-failed", "solo"), { kind: "unavailable" });
+  assert.deepEqual(searchDenialOutcome("invalid-request", "free"), { kind: "unavailable" });
 });
 
 test("discover: fotoğraf ve mekân içeriği kalıcı saklanmaz, anahtar URL'ye konmaz", () => {
