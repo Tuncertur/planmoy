@@ -99,37 +99,40 @@ const OLC = (el) => {
 };
 
 // Kontrast GERÇEK piksellerden: metin şeffaf yapılıp atfın arkası çekilir; metin rengi ile arka planın
-// en kötü %5'lik dilimi (gradyan, yıldız deseni dahil) arasındaki oran ölçülür. Renk biçimi (oklch vb.) tuvalde çözülür.
+// EN KÖTÜ pikseli (gradyan, yıldız deseni dahil) arasındaki oran ölçülür. Renk biçimi (oklch vb.) tuvalde çözülür.
 async function pikselKontrast(page, h) {
-  const renk = await h.evaluate((el) => getComputedStyle(el).color);
-  await h.evaluate((el) => { el.dataset.eskiRenk = el.style.color; el.style.setProperty("color", "transparent", "important"); el.querySelectorAll("*").forEach((c) => c.style.setProperty("color", "transparent", "important")); });
-  const png = (await h.screenshot()).toString("base64");
-  await h.evaluate((el) => { el.style.removeProperty("color"); el.querySelectorAll("*").forEach((c) => c.style.removeProperty("color")); });
-  return page.evaluate(async ({ png, renk }) => {
+  // Metnin GERÇEK rengi: kök ve içindeki her öğe (ör. yazar bağlantısı) ölçülür; en açık/koyu farkı en kötü olan alınır.
+  const renkler = await h.evaluate((el) => [...new Set([el, ...el.querySelectorAll("*")].filter((c) => c.textContent.trim()).map((c) => getComputedStyle(c).color))]);
+  await h.evaluate((el) => { el.dataset.eskiRenk = el.style.color; [el, ...el.querySelectorAll("*")].forEach((c) => { c.style.setProperty("color", "transparent", "important"); c.style.setProperty("text-shadow", "none", "important"); c.style.setProperty("text-decoration-color", "transparent", "important"); c.style.setProperty("transition", "none", "important"); }); });
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const pngBuf = await h.screenshot(); const png = pngBuf.toString("base64");
+  if (process.env.ATIF_DEBUG) { globalThis.__n = (globalThis.__n ?? 0) + 1; (await import("node:fs")).writeFileSync(`.test-dist-atif-debug-${globalThis.__n}.png`, pngBuf); }
+  await h.evaluate((el) => { [el, ...el.querySelectorAll("*")].forEach((c) => { c.style.removeProperty("color"); c.style.removeProperty("text-shadow"); c.style.removeProperty("text-decoration-color"); c.style.removeProperty("transition"); }); });
+  return page.evaluate(async ({ png, renkler }) => {
     const L = (r, g, b) => { const f = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
     const cv = document.createElement("canvas"); const cx = cv.getContext("2d", { willReadFrequently: true });
-    cv.width = cv.height = 1; cx.fillStyle = renk; cx.fillRect(0, 0, 1, 1); const t = cx.getImageData(0, 0, 1, 1).data; const lt = L(t[0], t[1], t[2]);
+    const lts = renkler.map((renk) => { cv.width = cv.height = 1; cx.fillStyle = renk; cx.fillRect(0, 0, 1, 1); const t = cx.getImageData(0, 0, 1, 1).data; return L(t[0], t[1], t[2]); });
     const img = new Image(); img.src = "data:image/png;base64," + png; await img.decode();
     cv.width = img.width; cv.height = img.height; cx.drawImage(img, 0, 0);
     const d = cx.getImageData(0, 0, cv.width, cv.height).data; const oran = [];
-    for (let i = 0; i < d.length; i += 4) { const lb = L(d[i], d[i + 1], d[i + 2]); const [a, b] = lt > lb ? [lt, lb] : [lb, lt]; oran.push((a + 0.05) / (b + 0.05)); }
-    oran.sort((a, b) => a - b);
-    return +oran[Math.floor(oran.length * 0.05)].toFixed(2);
-  }, { png, renk });
+    for (let i = 0; i < d.length; i += 4) { const lb = L(d[i], d[i + 1], d[i + 2]); for (const lt of lts) { const [a, b] = lt > lb ? [lt, lb] : [lb, lt]; oran.push((a + 0.05) / (b + 0.05)); } }
+    // En KÖTÜ piksel (yüzdelik yok) ve yuvarlama yok: eşik altı tek bir bölge de testi düşürür.
+    return Math.min(...oran);
+  }, { png, renkler });
 }
 
 const browser = await chromium.launch();
 const rows = [], fails = [];
 const YUZEYLER = { kesif: true, seyahat: true, bugun: false, "otomatik-tamamlama": false }; // değer: fotoğraf yazarı beklenir mi
-const TEMALAR = ["glass", "violet", "orbit", "ocean", "mono", "sun", "aurora"]; // ThemeSwitcher.tsx ile aynı liste
+const TEMALAR = process.env.ATIF_TEMA ? [process.env.ATIF_TEMA] : ["glass", "violet", "orbit", "ocean", "mono", "sun", "aurora"]; // ThemeSwitcher.tsx ile aynı liste
 for (const tema of TEMALAR) for (const [yuzey, fotoBekle] of Object.entries(YUZEYLER)) {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, geolocation: { latitude: 55.7558, longitude: 37.6173 }, permissions: ["geolocation"] });
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e.message).slice(0, 160)));
+  aramalar = []; // sayaç sayfa açılmadan ÖNCE sıfırlanır: açılıştaki her istek sayılır
   await page.route("**/*", taklit);
   await page.goto(`${BASE}?yuzey=${yuzey}&tema=${tema}`, { waitUntil: "load" });
-  aramalar = [];
   if (yuzey !== "otomatik-tamamlama") {
     // 1) Otomatik akış: canlıdaki gibi boş liste → Google içeriği yok, atıf da yok (sahte dolu liste yok).
     const yenile = page.getByRole("button", { name: /^\s*(Yenile|Refresh)\s*$/ }).first();
@@ -137,10 +140,12 @@ for (const tema of TEMALAR) for (const [yuzey, fotoBekle] of Object.entries(YUZE
     await page.waitForTimeout(500);
     if (await page.locator('[data-testid="google-maps-attribution"]').count()) fails.push(`${tema}/${yuzey}: Yenile'den önce (liste boşken) atıf var`);
     if (!aramalar.includes("otomatik")) fails.push(`${tema}/${yuzey}: otomatik akış cacheOnly istemedi`);
-    // 2) Kullanıcı "Yenile"ye basar → tek açık arama → Google sonuçları + atıf.
+    const ucretli = () => aramalar.filter((a) => a === "yenile").length;
+    if (ucretli() !== 0) fails.push(`${tema}/${yuzey}: Yenile'den ÖNCE ${ucretli()} ücretli arama`);
+    // 2) Kullanıcı "Yenile"ye basar → TAM BİR açık (ücretli) arama → Google sonuçları + atıf.
     await yenile.click();
-    if (!aramalar.includes("yenile")) await page.waitForTimeout(500);
-    if (!aramalar.includes("yenile")) fails.push(`${tema}/${yuzey}: Yenile açık arama yapmadı`);
+    await page.waitForTimeout(1500); // geç gelen fazladan istek de sayılsın
+    if (ucretli() !== 1) fails.push(`${tema}/${yuzey}: Yenile başına ${ucretli()} ücretli arama (beklenen 1)`);
   }
   if (yuzey === "otomatik-tamamlama") {
     const input = page.getByLabel(/Konum|Location/).first();
@@ -203,7 +208,7 @@ for (const r of rows) {
   if (r.tur === "foto-yazar") {
     if (!r.metin.includes(YAZAR)) fails.push(`${ad}: yazar adı yok`);
     if (parseFloat(r.font) < 12) fails.push(`${ad}: yazı ${r.font}`);
-    if (r.kontrast < 4.5) fails.push(`${ad}: kontrast ${r.kontrast}`);
+    if (r.kontrast < 4.5) fails.push(`${ad}: kontrast ${r.kontrast.toFixed(3)}`);
     continue;
   }
   const px = parseFloat(r.font);
@@ -211,8 +216,8 @@ for (const r of rows) {
   if (r.translate !== "no") fails.push(`${ad}: translate="no" yok`);
   if (!(px >= 12 && px <= 16)) fails.push(`${ad}: yazı ${r.font}`);
   if (!["rgb(255, 255, 255)", "rgb(31, 31, 31)", "rgb(94, 94, 94)"].includes(r.renk)) fails.push(`${ad}: renk ${r.renk}`);
-  if (r.kontrast < 4.5) fails.push(`${ad}: kontrast ${r.kontrast}`);
+  if (r.kontrast < 4.5) fails.push(`${ad}: kontrast ${r.kontrast.toFixed(3)}`);
   if (!r.tek_satir) fails.push(`${ad}: birden çok satır`);
 }
 if (fails.length) { console.error("ATIF RENDER TESTI BASARISIZ:\n- " + fails.join("\n- ")); process.exit(1); }
-console.log(`ATIF RENDER TESTI GECTI (${rows.length} atıf, 4 gerçek yüzey x 7 tema, 360px)`);
+console.log(`ATIF RENDER TESTI GECTI (${rows.length} atıf, 4 gerçek yüzey x ${TEMALAR.length} tema, 360px)`);

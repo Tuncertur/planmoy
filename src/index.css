@@ -175,7 +175,8 @@ html, body, #root { min-height: 100%; }
 html[data-theme] .gm-attr.gm-attr, html[data-theme] .gm-credit.gm-credit { color: #FFFFFF !important; }
 html[data-theme="ocean"] .gm-attr.gm-attr, html[data-theme="sun"] .gm-attr.gm-attr, html[data-theme="violet"] .gm-attr.gm-attr,
 html[data-theme="ocean"] .gm-credit.gm-credit, html[data-theme="sun"] .gm-credit.gm-credit, html[data-theme="violet"] .gm-credit.gm-credit { color: #1F1F1F !important; }
-/* Koyu temalarda yazar satırının arkası hafif koyulaştırılır (orta tonlu kart zemininde 4.5:1 altına düşmesin). */
-html[data-theme] .gm-credit.gm-credit { background-color: rgba(0, 0, 0, 0.35); padding-bottom: 2px; }
-html[data-theme="ocean"] .gm-credit.gm-credit, html[data-theme="sun"] .gm-credit.gm-credit, html[data-theme="violet"] .gm-credit.gm-credit { background-color: transparent; }
+/* Yazar satırı OPAK zeminde: kart/tema gradyanı ne olursa olsun her pikselde ≥4.5:1 (render testi en kötü pikseli ölçer). */
+html[data-theme] .gm-credit.gm-credit { background-color: #0B1220; padding-top: 2px; padding-bottom: 2px; }
+html[data-theme="ocean"] .gm-credit.gm-credit, html[data-theme="sun"] .gm-credit.gm-credit, html[data-theme="violet"] .gm-credit.gm-credit { background-color: #FFFFFF; }
+html[data-theme] .gm-credit.gm-credit a { color: inherit !important; text-decoration: underline; } /* yazar bağlantısı tema link rengine düşmez */
 html[data-theme] .gm-attr.gm-attr-on-dark { color: #FFFFFF !important; }

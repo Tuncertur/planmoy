@@ -2,6 +2,12 @@
 -- Amaç: silme onayından önce canlıda kalan Google içeriğini (place-photos kovası 873 dosya, place_photos_cache,
 -- places_search_cache 48 satır) müşteri gardırobundan ve kendi işletme verimizden ayırmak.
 -- Çalıştırma Tuncer'in onayıyla (Supabase SQL Editor ya da execute_sql). İşlem salt-okunur açılır; yazma denemesi hata verir.
+-- Planmoy'un KENDİ Storage kökü: yalnız bu adresle BİREBİR eşleşen önbellek adresi kanıt sayılır
+-- (başka sunucudaki aynı yol eşleşmez). psql: \set kova_kok '...' ile değiştirilebilir; varsayılan canlı Planmoy projesi.
+\if :{?kova_kok}
+\else
+\set kova_kok 'https://jveqmmmzwskgbvkcmgki.supabase.co/storage/v1/object/public/place-photos/'
+\endif
 begin transaction read only;
 
 -- 1) Kova özeti: hangi kovada kaç dosya, ne kadar yer, kim yükledi (owner null = sunucu/Edge Function).
@@ -26,7 +32,7 @@ with s as (
          exists (select 1 from place_photos_cache c, jsonb_array_elements_text(c.photo_urls) u
                  where c.place_id = split_part(o.name, '/', 1)
                    -- birebir son ek karşılaştırması (LIKE değil: '_' ve '%' joker sayılmaz)
-                   and right(u.value, length('/object/public/place-photos/' || o.name)) = '/object/public/place-photos/' || o.name) as onbellekte
+                   and u.value = :'kova_kok' || o.name) as onbellekte
   from storage.objects o
   where o.bucket_id = 'place-photos'
 )
@@ -46,7 +52,7 @@ with s as (
          not (o.name ~ '^[A-Za-z0-9_-]+/[0-9]+\.jpg$') as desen_disi,
          not exists (select 1 from place_photos_cache c, jsonb_array_elements_text(c.photo_urls) u
                      where c.place_id = split_part(o.name, '/', 1)
-                       and right(u.value, length('/object/public/place-photos/' || o.name)) = '/object/public/place-photos/' || o.name) as onbellekte_yok
+                       and u.value = :'kova_kok' || o.name) as onbellekte_yok
   from storage.objects o
   where o.bucket_id = 'place-photos'
 )

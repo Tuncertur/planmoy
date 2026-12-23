@@ -10,12 +10,14 @@ q "create schema storage; create table storage.objects(id uuid default gen_rando
    create table places_search_cache(cache_key text primary key, results jsonb not null default '[]', cached_at timestamptz not null default now());
    insert into storage.objects(bucket_id,name,owner,metadata) select 'place-photos', 'ChIJ'||g||'/'||(g%2)||'.jpg', null, '{\"size\":1000}' from generate_series(1,6) g;
    insert into storage.objects(bucket_id,name,owner,metadata) values ('place-photos','kullanici/yukledi.png','$A','{\"size\":5}'), ('wardrobe','$A/ceket.jpg','$A','{\"size\":7}');
-   insert into place_photos_cache values ('ChIJ1','[\"https://x/storage/v1/object/public/place-photos/ChIJ1/1.jpg\"]'),('ChIJ2','[]'),
-     ('ChIJ3','[\"https://x/storage/v1/object/public/place-photos/ChIJ3/1.jpg\",\"https://x/storage/v1/object/public/place-photos/ChIJ3/0.jpg\"]');
+   insert into place_photos_cache values ('ChIJ1','[\"https://jveqmmmzwskgbvkcmgki.supabase.co/storage/v1/object/public/place-photos/ChIJ1/1.jpg\"]'),('ChIJ2','[]'),
+     ('ChIJ3','[\"https://jveqmmmzwskgbvkcmgki.supabase.co/storage/v1/object/public/place-photos/ChIJ3/1.jpg\",\"https://jveqmmmzwskgbvkcmgki.supabase.co/storage/v1/object/public/place-photos/ChIJ3/0.jpg\"]');
    insert into storage.objects(bucket_id,name,owner,metadata) values ('place-photos','ChIJ9/0.jpg',null,'{\"size\":3}');
    -- LIKE joker tuzağı: nesne 'ChIJa_b/1.jpg'; önbellek satırı (place_id 'ChIJa_b') başka bir dosyanın adresini ('ChIJaXb/1.jpg') tutuyor.
    -- LIKE ile '_' herhangi bir karakter sayılıp yanlışlıkla GOOGLE olurdu; birebir karşılaştırmada ELLE BAK kalmalı.
-   insert into place_photos_cache values ('ChIJa_b','[\"https://x/storage/v1/object/public/place-photos/ChIJaXb/1.jpg\"]');
+   -- Yabancı sunucu tuzağı: aynı yol başka bir sunucudaysa kanıt sayılmaz.
+   insert into place_photos_cache values ('ChIJ5','[\"https://baska.example/storage/v1/object/public/place-photos/ChIJ5/1.jpg\"]');
+   insert into place_photos_cache values ('ChIJa_b','[\"https://jveqmmmzwskgbvkcmgki.supabase.co/storage/v1/object/public/place-photos/ChIJaXb/1.jpg\"]');
    insert into storage.objects(bucket_id,name,owner,metadata) values ('place-photos','ChIJa_b/1.jpg',null,'{\"size\":3}');
    insert into places_search_cache values ('hotel:moskova:2026-51','[{\"name\":\"A\",\"address\":\"B\",\"phone\":\"C\",\"rating\":4}]');" >/dev/null
 before="$(q "select (select count(*) from storage.objects)||'|'||(select count(*) from place_photos_cache)||'|'||(select count(*) from places_search_cache)")"

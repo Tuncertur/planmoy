@@ -8,3 +8,5 @@ Silme yapmaz. Sonuç tablosu silme kararından önce Merkez'e ve Tuncer'e göste
 - "ELLE BAK" satırı sıfır değilse o dosyalar silme listesine girmez; tek tek incelenir.
 - Silme ayrı bir onay ve önceden yedek ister. Google verisi yeniden kalıcı saklanmaz; kendi lisanslı/işletme kataloğumuz ayrı tutulur.
 - Not: 100 $ sınırı uygulamanın kendi defterindeki (`paid_api_ledger`) sınırdır; Google faturasıyla mutabakat yapılmadan gerçek harcama garantisi sayılmaz.
+
+Çalıştırma: `psql "$DATABASE_URL" -f google-icerik-envanteri-SALT-OKUNUR.sql` (psql değişkeni kullandığı için Supabase SQL Editor yerine psql). Önbellek adresi yalnız Planmoy'un kendi Storage köküyle birebir eşleşirse kanıt sayılır.
