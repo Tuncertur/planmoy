@@ -202,6 +202,8 @@ export function DiscoverScreen({ userId }: { userId: string }) {
         <p className="text-sm text-[var(--color-mist-500)]">{tt({ tr: "Bu kategoride sonuç bulunamadı.", en: "No results in this category." })}</p>
       )}
 
+      {/* 24.12: atıf listenin ÜSTÜNDE — ilk sonucu gören kullanıcı atfı da kaydırmadan görür. */}
+      {showGoogleMapsAttribution(visible.length) && <GoogleMapsAttribution />}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {visible.map((place) => (
           <article key={place.id} className="orbit-card overflow-hidden p-4">
@@ -234,7 +236,6 @@ export function DiscoverScreen({ userId }: { userId: string }) {
           </article>
         ))}
       </div>
-      {showGoogleMapsAttribution(visible.length) && <GoogleMapsAttribution />}
     </div>
   );
 }

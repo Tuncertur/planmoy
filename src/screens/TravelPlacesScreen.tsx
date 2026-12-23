@@ -130,6 +130,8 @@ export function TravelPlacesScreen({ userId, category, title }: { userId: string
       )}
       {status === "loading" && <p className="text-sm text-[var(--color-mist-500)]">{tt({ tr: "Yükleniyor…", en: "Loading…" })}</p>}
 
+      {/* 24.12: atıf listenin ÜSTÜNDE — ilk sonucu gören kullanıcı atfı da kaydırmadan görür. */}
+      {showGoogleMapsAttribution(sorted.length) && <GoogleMapsAttribution />}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {sorted.map((place: TravelPlace) => (
           <article key={place.id} className="orbit-card overflow-hidden p-4">
@@ -169,7 +171,6 @@ export function TravelPlacesScreen({ userId, category, title }: { userId: string
           <p className="text-sm text-[var(--color-mist-500)]">{ttf({ tr: "Bu bölgede {x} bulunamadı.", en: "No {x} found in this area." }, { x: title.toLocaleLowerCase(getActiveLang()) })}</p>
         )}
       </div>
-      {showGoogleMapsAttribution(sorted.length) && <GoogleMapsAttribution />}
 
       <p className="text-[10px] text-[var(--color-mist-500)]">
         {tt({

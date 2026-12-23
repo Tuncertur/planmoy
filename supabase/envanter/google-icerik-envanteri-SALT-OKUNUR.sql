@@ -54,8 +54,7 @@ select 'ELLE BAK' as sinif, name, concat_ws(',', case when kullanici then 'kulla
        case when desen_disi then 'desen-disi' end, case when onbellekte_yok then 'onbellekte-yok' end) as neden, created_at
 from s
 where kullanici or desen_disi or onbellekte_yok
-order by name
-limit 2000;
+order by name; -- sınırsız: özet sayımla birebir aynı kapsam (place-photos ~873 dosya)
 
 -- 3) Gardırop ve diğer kovalar: Google temizliğinin DOKUNMAYACAĞI veriler (yalnız sayım).
 select bucket_id, count(*) as dosya, count(distinct owner) as farkli_kullanici

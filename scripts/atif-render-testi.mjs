@@ -57,10 +57,11 @@ async function taklit(route) {
     aramalar.push(body.cacheOnly === true ? "otomatik" : "yenile");
     if (Array.isArray(body.categories)) {
       if (body.cacheOnly === true) return json({ ok: true, radiusKm: 50, groups: { hotel: [], restaurant: [], places: [] }, searchNeeded: ["hotel", "restaurant", "places"] });
-      return json({ ok: true, radiusKm: 50, groups: { hotel: [place("h1", "hotel")], restaurant: [place("r1", "restaurant")], places: [place("p1", "places")] }, searchNeeded: [] });
+      const uc = (k, c) => [1, 2, 3].map((i) => place(`${k}${i}`, c)); // her kartta atıf ayrı ayrı denetlenir
+      return json({ ok: true, radiusKm: 50, groups: { hotel: uc("h", "hotel"), restaurant: uc("r", "restaurant"), places: uc("p", "places") }, searchNeeded: [] });
     }
     if (body.cacheOnly === true) return json({ ok: true, radiusKm: 50, places: [], searchNeeded: [body.category ?? "restaurant"] });
-    return json({ ok: true, radiusKm: 50, places: [place("d1", body.category ?? "restaurant")], searchNeeded: [] });
+    return json({ ok: true, radiusKm: 50, places: [1, 2, 3].map((i) => place(`d${i}`, body.category ?? "restaurant")), searchNeeded: [] });
   }
   if (u.pathname.startsWith("/functions/v1/")) return json({ ok: false, reason: "test" });
   if (u.pathname.startsWith("/rest/v1/")) {
@@ -74,7 +75,7 @@ async function taklit(route) {
 
 const OLC = (el) => {
   const cs = getComputedStyle(el);
-  el.scrollIntoView({ block: "center", inline: "nearest" });
+  // Kaydırma YOK: çağıran, kullanıcının gördüğü bağlamı (ilk sonuç / ait olduğu kart) ekrana getirir; atıf o anda görünür olmalı.
   const r = el.getBoundingClientRect();
   let gizli = null, kirpilan = null;
   for (let n = el; n; n = n.parentElement) {
@@ -151,12 +152,41 @@ for (const tema of TEMALAR) for (const [yuzey, fotoBekle] of Object.entries(YUZE
   await page.evaluate(() => document.getAnimations().forEach((a) => { try { a.finish(); } catch { /* sonsuz animasyon */ } })); // giriş animasyonu (opaklık 0→1) bitsin
   const kapsam = yuzey === "bugun" ? page.locator('[data-bolum="bugun-kartlari"]') : page.locator("[data-yuzey]");
   const atif = kapsam.locator('[data-testid="google-maps-attribution"]');
-  try { await atif.first().waitFor({ state: "attached", timeout: 15000 }); } catch { fails.push(`${tema}/${yuzey}: "Google Maps" atfı çizilmedi`); }
-  for (const h of await atif.elementHandles()) rows.push({ tema, yuzey, tur: "google-maps", ...(await h.evaluate(OLC)), kontrast: await pikselKontrast(page, h) });
-  if (fotoBekle) {
-    const kredi = page.locator('[data-testid="photo-credit"]');
-    try { await kredi.first().waitFor({ state: "attached", timeout: 10000 }); } catch { fails.push(`${tema}/${yuzey}: fotoğraf yazarı atfı çizilmedi`); }
-    for (const h of await kredi.elementHandles()) rows.push({ tema, yuzey, tur: "foto-yazar", ...(await h.evaluate(OLC)), kontrast: await pikselKontrast(page, h) });
+  const olc = async (h, tur) => rows.push({ tema, yuzey, tur, ...(await h.evaluate(OLC)), kontrast: await pikselKontrast(page, h) });
+  const merkeze = (loc) => loc.evaluate((e) => e.scrollIntoView({ block: "center", inline: "nearest" }));
+  if (yuzey === "kesif" || yuzey === "seyahat") {
+    const kartlar = page.locator('[data-yuzey] article:has([data-testid="place-photos"])');
+    try { await kartlar.nth(2).waitFor({ timeout: 15000 }); } catch { fails.push(`${tema}/${yuzey}: 3 sonuç kartı çizilmedi`); }
+    const n = await kartlar.count();
+    // Listenin "Google Maps" atfı: ilk sonucu gören kullanıcı atfı KAYDIRMADAN görmeli.
+    if (n) await merkeze(kartlar.first());
+    const say = await atif.count();
+    if (say !== 1) fails.push(`${tema}/${yuzey}: liste atfı ${say} adet (beklenen 1)`);
+    for (const h of await atif.elementHandles()) await olc(h, "google-maps");
+    // HER fotoğraflı kartta yazar atfı: kart sayısı = yazar satırı sayısı; her biri kendi kartı ekrandayken ölçülür.
+    for (let i = 0; i < n; i++) {
+      const kart = kartlar.nth(i); await merkeze(kart);
+      const kredi = kart.locator('[data-testid="photo-credit"]');
+      if ((await kredi.count()) !== 1) { fails.push(`${tema}/${yuzey}: ${i + 1}. kartta yazar atfı yok`); continue; }
+      await olc(await kredi.elementHandle(), "foto-yazar");
+    }
+  } else if (yuzey === "bugun") {
+    // Google içeriği gösteren HER kart (otel, restoran) kendi atfını taşımalı.
+    const kartlar = kapsam.locator("article").filter({ hasText: /Test (hotel|restaurant)/ });
+    try { await kartlar.nth(1).waitFor({ timeout: 15000 }); } catch { fails.push(`${tema}/bugun: Google içerikli 2 kart çizilmedi`); }
+    const n = await kartlar.count();
+    if (n !== 2) fails.push(`${tema}/bugun: Google içerikli kart ${n} (beklenen 2)`);
+    for (let i = 0; i < n; i++) {
+      const kart = kartlar.nth(i); await merkeze(kart);
+      const a = kart.locator('[data-testid="google-maps-attribution"]');
+      if ((await a.count()) !== 1) { fails.push(`${tema}/bugun: ${i + 1}. kartta atıf yok`); continue; }
+      await olc(await a.elementHandle(), "google-maps");
+    }
+  } else {
+    const panel = page.getByText("Qwertyxburg, Testland").first(); await merkeze(panel);
+    const say = await atif.count();
+    if (say !== 1) fails.push(`${tema}/otomatik-tamamlama: atıf ${say} adet (beklenen 1)`);
+    for (const h of await atif.elementHandles()) await olc(h, "google-maps");
   }
   if (errors.length) fails.push(`${tema}/${yuzey}: JS hatası: ${errors[0]}`);
   await ctx.close();
