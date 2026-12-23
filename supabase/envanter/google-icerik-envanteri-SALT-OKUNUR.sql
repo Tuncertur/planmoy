@@ -1,7 +1,7 @@
 -- PLANMOY — Google Places içerik envanteri (24.12 Merkez #62). YALNIZ OKUR: hiçbir satır/dosya silinmez, değişmez.
 -- Amaç: silme onayından önce canlıda kalan Google içeriğini (place-photos kovası 873 dosya, place_photos_cache,
 -- places_search_cache 48 satır) müşteri gardırobundan ve kendi işletme verimizden ayırmak.
--- Çalıştırma Tuncer'in onayıyla (Supabase SQL Editor ya da execute_sql). İşlem salt-okunur açılır; yazma denemesi hata verir.
+-- Çalıştırma Tuncer'in onayıyla, YALNIZ psql ile (psql değişkeni/\if kullanır; SQL Editor desteklemez). İşlem salt-okunur açılır; yazma denemesi hata verir.
 -- Planmoy'un KENDİ Storage kökü: yalnız bu adresle BİREBİR eşleşen önbellek adresi kanıt sayılır
 -- (başka sunucudaki aynı yol eşleşmez). psql: \set kova_kok '...' ile değiştirilebilir; varsayılan canlı Planmoy projesi.
 \if :{?kova_kok}

@@ -1,4 +1,5 @@
-// Planmoy — Google atıf render testi (Chromium, 360px). Merkez 24.12 #62 + denetçi a716cb2:
+// Planmoy — Google atıf render testi (Chromium, 360px). İstemcinin açık discover İSTEK sayısını ölçer; sunucudaki kategori başına
+// rezervasyon ve Google faturası bu testin kapsamı DIŞINDA (sunucu birim testleri + fatura mutabakatı). Merkez 24.12 #62 + denetçi a716cb2:
 // GERÇEK ekranlar (Keşfet, Seyahat/Oteller, Bugün kartları, otomatik tamamlama) çizilir; her yüzeyde "Google Maps" atfı
 // 12–16px, tek satır, translate="no", izinli renk, zeminle ≥4.5:1 kontrast ve GERÇEKTEN görünür (ekranda, kırpılmamış,
 // gizli değil, üstü örtülmemiş). Mekân fotoğrafı olan yüzeylerde fotoğraf yazarı atfı da görünür.
@@ -141,11 +142,11 @@ for (const tema of TEMALAR) for (const [yuzey, fotoBekle] of Object.entries(YUZE
     if (await page.locator('[data-testid="google-maps-attribution"]').count()) fails.push(`${tema}/${yuzey}: Yenile'den önce (liste boşken) atıf var`);
     if (!aramalar.includes("otomatik")) fails.push(`${tema}/${yuzey}: otomatik akış cacheOnly istemedi`);
     const ucretli = () => aramalar.filter((a) => a === "yenile").length;
-    if (ucretli() !== 0) fails.push(`${tema}/${yuzey}: Yenile'den ÖNCE ${ucretli()} ücretli arama`);
+    if (ucretli() !== 0) fails.push(`${tema}/${yuzey}: Yenile'den ÖNCE ${ucretli()} açık (ücretli olabilen) discover isteği`);
     // 2) Kullanıcı "Yenile"ye basar → TAM BİR açık (ücretli) arama → Google sonuçları + atıf.
     await yenile.click();
     await page.waitForTimeout(1500); // geç gelen fazladan istek de sayılsın
-    if (ucretli() !== 1) fails.push(`${tema}/${yuzey}: Yenile başına ${ucretli()} ücretli arama (beklenen 1)`);
+    if (ucretli() !== 1) fails.push(`${tema}/${yuzey}: Yenile başına ${ucretli()} açık discover isteği (beklenen 1)`);
   }
   if (yuzey === "otomatik-tamamlama") {
     const input = page.getByLabel(/Konum|Location/).first();
@@ -200,7 +201,7 @@ for (const tema of TEMALAR) for (const [yuzey, fotoBekle] of Object.entries(YUZE
     for (const h of await atif.elementHandles()) await olc(h, "google-maps");
   }
   // Yüzeyin SONUNDA (tüm ölçümler bittikten sonra) yeniden say: geç gelen fazladan ücretli arama da yakalanır.
-  if (yuzey !== "otomatik-tamamlama") { await page.waitForTimeout(1000); const u = aramalar.filter((a) => a === "yenile").length; if (u !== 1) fails.push(`${tema}/${yuzey}: yüzey sonunda ${u} ücretli arama (beklenen 1)`); }
+  if (yuzey !== "otomatik-tamamlama") { await page.waitForTimeout(1000); const u = aramalar.filter((a) => a === "yenile").length; if (u !== 1) fails.push(`${tema}/${yuzey}: yüzey sonunda ${u} açık discover isteği (beklenen 1)`); }
   if (errors.length) fails.push(`${tema}/${yuzey}: JS hatası: ${errors[0]}`);
   await ctx.close();
 }
