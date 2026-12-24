@@ -7,6 +7,8 @@ import { knownCityCoords } from "../lib/approxCity";
 import { useLocationSource } from "../lib/useLocationSource";
 import { usePlan } from "../lib/usePlan";
 import { PlacePhotos } from "../components/PlacePhotos";
+import { GoogleMapsAttribution } from "../components/GoogleMapsAttribution";
+import { showGoogleMapsAttribution } from "../lib/placeCredits";
 import { getActiveLang, tt } from "../lib/i18n";
 
 const categories = [
@@ -200,10 +202,12 @@ export function DiscoverScreen({ userId }: { userId: string }) {
         <p className="text-sm text-[var(--color-mist-500)]">{tt({ tr: "Bu kategoride sonuç bulunamadı.", en: "No results in this category." })}</p>
       )}
 
+      {/* 24.12: atıf listenin ÜSTÜNDE — ilk sonucu gören kullanıcı atfı da kaydırmadan görür. */}
+      {showGoogleMapsAttribution(visible.length) && <GoogleMapsAttribution />}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {visible.map((place) => (
           <article key={place.id} className="orbit-card overflow-hidden p-4">
-            <PlacePhotos photos={place.photos} alt={place.name} />
+            <PlacePhotos photos={place.photos} credits={place.photoCredits} alt={place.name} />
             <p className="text-xs text-[var(--color-cyan-300)]">{tt(categoryLabel[category])}</p>
             <h3 className="mt-1 font-medium">{place.name}</h3>
             <p className="text-sm text-[var(--color-mist-500)]">{place.address}</p>
