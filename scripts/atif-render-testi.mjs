@@ -111,7 +111,12 @@ const OLC = (el) => {
 // EN KÖTÜ pikseli (gradyan, yıldız deseni dahil) arasındaki oran ölçülür. Renk biçimi (oklch vb.) tuvalde çözülür.
 async function pikselKontrast(page, h) {
   // Metnin GERÇEK rengi: kök ve içindeki her öğe (ör. yazar bağlantısı) ölçülür; en açık/koyu farkı en kötü olan alınır.
-  const renkler = await h.evaluate((el) => [...new Set([el, ...el.querySelectorAll("*")].filter((c) => c.textContent.trim()).map((c) => getComputedStyle(c).color))]);
+  // Her renkle birlikte o öğenin ETKİN opaklığı (kendisi ve tüm üst öğelerin opacity çarpımı) alınır; renk alfası tuvalde çözülür.
+  const renkler = await h.evaluate((el) => {
+    const op = (n) => { let o = 1; for (; n; n = n.parentElement) o *= +getComputedStyle(n).opacity; return o; };
+    const m = new Map(); for (const c of [el, ...el.querySelectorAll("*")].filter((c) => c.textContent.trim())) m.set(getComputedStyle(c).color + "|" + op(c), { renk: getComputedStyle(c).color, op: op(c) });
+    return [...m.values()];
+  });
   await h.evaluate((el) => { el.dataset.eskiRenk = el.style.color; [el, ...el.querySelectorAll("*")].forEach((c) => { c.style.setProperty("color", "transparent", "important"); c.style.setProperty("text-shadow", "none", "important"); c.style.setProperty("text-decoration-color", "transparent", "important"); c.style.setProperty("transition", "none", "important"); }); });
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   const pngBuf = await h.screenshot(); const png = pngBuf.toString("base64");
@@ -120,13 +125,21 @@ async function pikselKontrast(page, h) {
   return page.evaluate(async ({ png, renkler }) => {
     const L = (r, g, b) => { const f = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
     const cv = document.createElement("canvas"); const cx = cv.getContext("2d", { willReadFrequently: true });
-    const lts = renkler.map((renk) => { cv.width = cv.height = 1; cx.fillStyle = renk; cx.fillRect(0, 0, 1, 1); const t = cx.getImageData(0, 0, 1, 1).data; return L(t[0], t[1], t[2]); });
+    // Metin rengi alfa + etkin opaklıkla HER arka plan pikselinin üstüne harmanlanır: yarı saydam metin de doğru ölçülür.
+    const metinler = renkler.map(({ renk, op }) => { cv.width = cv.height = 1; cx.clearRect(0, 0, 1, 1); cx.fillStyle = renk; cx.fillRect(0, 0, 1, 1); const t = cx.getImageData(0, 0, 1, 1).data; return { t, a: (t[3] / 255) * op }; });
     const img = new Image(); img.src = "data:image/png;base64," + png; await img.decode();
     cv.width = img.width; cv.height = img.height; cx.drawImage(img, 0, 0);
     const d = cx.getImageData(0, 0, cv.width, cv.height).data; const oran = [];
-    for (let i = 0; i < d.length; i += 4) { const lb = L(d[i], d[i + 1], d[i + 2]); for (const lt of lts) { const [a, b] = lt > lb ? [lt, lb] : [lb, lt]; oran.push((a + 0.05) / (b + 0.05)); } }
+    let enKotu = Infinity;
+    for (let i = 0; i < d.length; i += 4) {
+      const lb = L(d[i], d[i + 1], d[i + 2]);
+      for (const { t, a: al } of metinler) {
+        const lt = L(al * t[0] + (1 - al) * d[i], al * t[1] + (1 - al) * d[i + 1], al * t[2] + (1 - al) * d[i + 2]);
+        const [a, b] = lt > lb ? [lt, lb] : [lb, lt]; enKotu = Math.min(enKotu, (a + 0.05) / (b + 0.05));
+      }
+    }
     // En KÖTÜ piksel (yüzdelik yok) ve yuvarlama yok: eşik altı tek bir bölge de testi düşürür.
-    return Math.min(...oran);
+    return enKotu;
   }, { png, renkler });
 }
 
@@ -230,7 +243,9 @@ for (const tema of TEMALAR) for (const [yuzey, fotoBekle] of Object.entries(YUZE
     for (const h of await atif.elementHandles()) await olc(h, "google-maps");
   }
   // Yüzeyin SONUNDA (tüm ölçümler bittikten sonra) yeniden say: geç gelen fazladan ücretli arama da yakalanır.
-  if (yuzey !== "otomatik-tamamlama") { await page.waitForTimeout(1000); const u = aramalar.filter((a) => a === "yenile").length; if (u !== 1) fails.push(`${tema}/${yuzey}: yüzey sonunda ${u} açık discover isteği (beklenen 1)`); }
+  // Geç tetiklenen ücretli istek de sayılsın: ağ boşalana kadar beklenir, sonra 5 sn daha; sayım ile kapanış arasında await yok.
+  await page.waitForLoadState("networkidle").catch(() => {});
+  if (yuzey !== "otomatik-tamamlama") { await page.waitForTimeout(5000); const u = aramalar.filter((a) => a === "yenile").length; if (u !== 1) fails.push(`${tema}/${yuzey}: yüzey sonunda ${u} açık discover isteği (beklenen 1)`); }
   if (errors.length) fails.push(`${tema}/${yuzey}: JS hatası: ${errors[0]}`);
   await ctx.close();
 }
