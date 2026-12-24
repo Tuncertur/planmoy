@@ -15,7 +15,7 @@ const DIR = join(process.cwd(), "supabase/functions/discover");
 const TMP = join(DIR, `.handler-test-${process.pid}.ts`);
 const STUB = join(DIR, `.handler-stub-${process.pid}.ts`);
 
-type Res = { ledger: { id: string; key: string | null; amount: number; status: string; surface: string; user: string }[]; projectTotal: number; userTotal: Record<string, number>; rpcs: { name: string; p: any; at: number }[] };
+type Res = { ledger: { id: string; key: string | null; amount: number; status: string; surface: string; user: string; grantedAt: number }[]; projectTotal: number; userTotal: Record<string, number>; rpcs: { name: string; p: any; at: number }[] };
 const S: { res: Res; google: { kind: string; at: number }[]; projectBase: number; env: Record<string, string>; plan: string; t: number } = {
   res: { ledger: [], projectTotal: 0, userTotal: {}, rpcs: [] }, google: [], projectBase: 0, env: {}, plan: "personal", t: 0,
 };
@@ -47,7 +47,7 @@ async function rpc(name: string, p: any) {
     if (ut + p.p_amount > p.p_user_cap) return { data: { allowed: false, reason: "monthly-cost-cap-reached", ledger_id: null }, error: null };
     if (S.res.projectTotal + p.p_amount > p.p_project_cap) return { data: { allowed: false, reason: "project-cap-reached", ledger_id: null }, error: null };
     const id = `L${S.res.ledger.length + 1}`;
-    S.res.ledger.push({ id, key: p.p_idem_key, amount: p.p_amount, status: "reserved", surface: p.p_surface, user: p.p_user_id });
+    S.res.ledger.push({ id, key: p.p_idem_key, amount: p.p_amount, status: "reserved", surface: p.p_surface, user: p.p_user_id, grantedAt: tick() }); // izin ANI (yanıt)
     S.res.userTotal[p.p_user_id] = ut + p.p_amount; S.res.projectTotal += p.p_amount;
     return { data: { allowed: true, reason: null, ledger_id: id }, error: null };
   }
@@ -111,9 +111,11 @@ test("açık Yenile: her Google çağrısından önce izinli rezervasyon; tavan 
   const allowed = (surface: string) => S.res.ledger.filter((l) => l.surface === surface);
   assert.equal(allowed("discover-search").length, 3);
   assert.equal(allowed("discover-photos").length, 6);
-  // sıra: n. Google araması, n. arama rezervasyonundan SONRA
-  const sr = reserves().filter((r) => r.p.p_surface === "discover-search");
-  searches.forEach((g, i) => assert.ok(g.at > sr[i].at, "rezervasyondan önce Google araması"));
+  // sıra: n. Google araması, n. aramanın İZİN YANITINDAN (rezervasyon tamamlanıp izin verildikten) sonra
+  const granted = S.res.ledger.filter((l) => l.surface === "discover-search").map((l) => l.grantedAt).sort((a, b) => a - b);
+  searches.forEach((g, i) => assert.ok(g.at > granted[i], "izin yanıtından önce Google araması"));
+  const pg = S.res.ledger.filter((l) => l.surface === "discover-photos").map((l) => l.grantedAt).sort((a, b) => a - b);
+  photos.forEach((g, i) => assert.ok(g.at > pg[i], "izin yanıtından önce fotoğraf çağrısı"));
   for (const r of reserves()) assert.ok(r.p.p_project_cap <= 100, `proje tavanı ${r.p.p_project_cap}`);
   assert.equal(j.groups.hotel[0].photoCredits[0].name, "Yazar");
   assert.ok(S.res.projectTotal <= 100);

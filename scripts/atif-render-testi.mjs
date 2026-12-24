@@ -35,10 +35,14 @@ const BASE = `http://127.0.0.1:${server.address().port}/`;
 let aramalar = [];
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
 const YAZAR = "Ayşe Testyazar";
+const YAZAR2 = "Boris Ikinciyazar";
+// Çoklu fotoğraf: her listenin ilk kartında iki farklı yazara ait iki fotoğraf → ikisinin adı da görünmeli.
 const place = (id, category) => ({
   id, name: `Test ${category} ${id}`, address: "Tverskaya 1, Moskova", phone: null, priceLevel: null, rating: 4.5, userRatingCount: 10,
   distanceMeters: 900, mapsUrl: "https://maps.google.com/?cid=1", websiteUrl: null, category,
-  photos: ["https://places.googleapis.example/foto.jpg"], photoCredits: [{ name: YAZAR, uri: "https://maps.google.com/maps/contrib/1" }],
+  ...(/1$/.test(id)
+    ? { photos: ["https://places.googleapis.example/foto.jpg", "https://places.googleapis.example/foto2.jpg"], photoCredits: [{ name: YAZAR, uri: "https://maps.google.com/maps/contrib/1" }, { name: YAZAR2, uri: "https://maps.google.com/maps/contrib/2" }] }
+    : { photos: ["https://places.googleapis.example/foto.jpg"], photoCredits: [{ name: YAZAR, uri: "https://maps.google.com/maps/contrib/1" }] }),
 });
 async function taklit(route) {
   const req = route.request();
@@ -180,6 +184,7 @@ for (const tema of TEMALAR) for (const [yuzey, fotoBekle] of Object.entries(YUZE
       if (!yuklu) fails.push(`${tema}/${yuzey}: ${i + 1}. kartta fotoğraf yüklenmedi`);
       const kredi = kart.locator('[data-testid="photo-credit"]');
       if ((await kredi.count()) !== 1) { fails.push(`${tema}/${yuzey}: ${i + 1}. kartta yazar atfı yok`); continue; }
+      if (i === 0 && !(await kredi.textContent()).includes(YAZAR2)) fails.push(`${tema}/${yuzey}: iki fotoğraflı kartta ikinci yazar yok`);
       await olc(await kredi.elementHandle(), "foto-yazar");
     }
   } else if (yuzey === "bugun") {
