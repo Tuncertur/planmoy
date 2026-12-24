@@ -36,13 +36,14 @@ let aramalar = [];
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
 const YAZAR = "Ayşe Testyazar";
 const YAZAR2 = "Boris Ikinciyazar";
+const FOTO1 = "https://places.googleapis.example/foto.jpg", FOTO2 = "https://places.googleapis.example/foto2.jpg";
 // Çoklu fotoğraf: her listenin ilk kartında iki farklı yazara ait iki fotoğraf → ikisinin adı da görünmeli.
 const place = (id, category) => ({
   id, name: `Test ${category} ${id}`, address: "Tverskaya 1, Moskova", phone: null, priceLevel: null, rating: 4.5, userRatingCount: 10,
   distanceMeters: 900, mapsUrl: "https://maps.google.com/?cid=1", websiteUrl: null, category,
   ...(/1$/.test(id)
-    ? { photos: ["https://places.googleapis.example/foto.jpg", "https://places.googleapis.example/foto2.jpg"], photoCredits: [{ name: YAZAR, uri: "https://maps.google.com/maps/contrib/1" }, { name: YAZAR2, uri: "https://maps.google.com/maps/contrib/2" }] }
-    : { photos: ["https://places.googleapis.example/foto.jpg"], photoCredits: [{ name: YAZAR, uri: "https://maps.google.com/maps/contrib/1" }] }),
+    ? { photos: [FOTO1, FOTO2], photoCredits: [{ name: YAZAR, uri: "https://maps.google.com/maps/contrib/1" }, { name: YAZAR2, uri: "https://maps.google.com/maps/contrib/2" }] }
+    : { photos: [FOTO1], photoCredits: [{ name: YAZAR, uri: "https://maps.google.com/maps/contrib/1" }] }),
 });
 async function taklit(route) {
   const req = route.request();
@@ -213,15 +214,16 @@ for (const tema of TEMALAR) for (const [yuzey, fotoBekle] of Object.entries(YUZE
       const yuklu = await kart.locator('[data-testid="place-photos"] img').evaluateAll(async (imgs) => {
         await Promise.all(imgs.map((im) => (im.complete ? null : new Promise((r) => { im.onload = im.onerror = r; }))));
         const iyi = imgs.filter((im) => im.complete && im.naturalWidth > 0 && im.getBoundingClientRect().width > 0 && im.getBoundingClientRect().height > 0);
-        return { toplam: imgs.length, iyi: iyi.length, farkli: new Set(iyi.map((im) => im.currentSrc || im.src)).size };
+        return { toplam: imgs.length, iyi: iyi.length, farkli: new Set(iyi.map((im) => im.currentSrc || im.src)).size, urller: iyi.map((im) => im.currentSrc || im.src).sort() };
       });
       const kredi = kart.locator('[data-testid="photo-credit"]');
       if ((await kredi.count()) !== 1) { fails.push(`${tema}/${yuzey}: ${i + 1}. kartta yazar atfı yok`); continue; }
-      const ikiYazarli = (await kredi.textContent()).includes(YAZAR2);
-      if (i === 0 && !ikiYazarli) fails.push(`${tema}/${yuzey}: iki fotoğraflı kartta ikinci yazar yok`);
-      // Gösterilen her fotoğraf GERÇEKTEN çizilmiş olmalı: iki yazarlı kartta iki farklı görsel, diğerlerinde bir.
-      const bekl = ikiYazarli ? 2 : 1;
-      if (yuklu.toplam !== bekl || yuklu.iyi !== bekl || yuklu.farkli !== bekl) fails.push(`${tema}/${yuzey}: ${i + 1}. kartta ${bekl} fotoğraf bekleniyordu, çizilen ${yuklu.iyi}/${yuklu.toplam} (farklı ${yuklu.farkli})`);
+      // Beklenen çıktı ekrandan DEĞİL, taklit veriden türetilir: ilk kart iki fotoğraf + iki yazar, diğerleri bir + bir.
+      const beklFoto = i === 0 ? [FOTO1, FOTO2] : [FOTO1], beklYazar = i === 0 ? [YAZAR, YAZAR2] : [YAZAR];
+      const metin = await kredi.textContent();
+      for (const y of [YAZAR, YAZAR2]) if (metin.includes(y) !== beklYazar.includes(y)) fails.push(`${tema}/${yuzey}: ${i + 1}. kartta yazar "${y}" ${beklYazar.includes(y) ? "yok" : "fazladan var"}`);
+      const bekl = beklFoto.length;
+      if (yuklu.toplam !== bekl || yuklu.iyi !== bekl || yuklu.farkli !== bekl || JSON.stringify(yuklu.urller) !== JSON.stringify([...beklFoto].sort())) fails.push(`${tema}/${yuzey}: ${i + 1}. kartta fotoğraflar ${JSON.stringify(beklFoto)} bekleniyordu, çizilen ${yuklu.iyi}/${yuklu.toplam} ${JSON.stringify(yuklu.urller)}`);
       await olc(await kredi.elementHandle(), "foto-yazar");
     }
   } else if (yuzey === "bugun") {
