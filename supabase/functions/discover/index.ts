@@ -77,8 +77,9 @@ serve(async (req) => {
   const { latitude, longitude, address, category, categories, languageCode } = body;
   // 21.12 (PR #56, Merkez iş emri): istemcinin otomatik akışı (açılış, şehir/oturum değişimi) cacheOnly
   // gönderir → yalnız paylaşımlı önbellek okunur, ücretli arama ve fotoğraf indirme yapılmaz.
-  // Bayrağı göndermeyen eski istemciler eski davranışla (kota içinde arama) çalışır.
-  const cacheOnly = body.cacheOnly === true;
+  // 24.12 Merkez denetimi: ücretli arama YALNIZ istemci açıkça cacheOnly:false gönderirse (kullanıcının "Yenile"si).
+  // Bayrağı göndermeyen eski istemciler artık ücretli arama yapamaz; "aramak için Yenile" görür (güncel sürümde çalışır).
+  const cacheOnly = body.cacheOnly !== false;
   const radius = radiusForToday();
   // Ücretsiz plan da canlı sonuç ve fotoğraf görür (kullanıcı kararı); maliyet kontrolü:
   // paylaşımlı arama/fotoğraf önbelleği + kullanıcı-başı tavan + ücretsiz havuz (cost-cap.ts).

@@ -91,12 +91,21 @@ after(() => { globalThis.fetch = realFetch; rmSync(TMP, { force: true }); rmSync
 const call = (body: Record<string, unknown>) =>
   (globalThis as any).__discoverHandler(new Request("http://x/discover", { method: "POST", headers: { Authorization: "Bearer t", "content-type": "application/json" }, body: JSON.stringify(body) })).then((r: Response) => r.json());
 const OPEN = { latitude: 55.75, longitude: 37.62, categories: ["hotel", "restaurant", "places"], cacheOnly: true };
-const REFRESH = { latitude: 55.75, longitude: 37.62, categories: ["hotel", "restaurant", "places"] };
+const REFRESH = { latitude: 55.75, longitude: 37.62, categories: ["hotel", "restaurant", "places"], cacheOnly: false };
+const LEGACY = { latitude: 55.75, longitude: 37.62, categories: ["hotel", "restaurant", "places"] }; // bayraksız eski istemci
 const reserves = () => S.res.rpcs.filter((r) => r.name === "reserve_paid_api");
 
 test("açılış (cacheOnly): 0 rezervasyon, 0 Google çağrısı, üç kategori 'aramak için Yenile'", async () => {
   reset();
   const j = await call(OPEN);
+  assert.equal(reserves().length, 0);
+  assert.equal(S.google.length, 0);
+  assert.deepEqual(j.searchNeeded, ["hotel", "restaurant", "places"]);
+});
+
+test("bayraksız eski istemci: ücretli arama yok (0 rezervasyon, 0 Google çağrısı), 'aramak için Yenile'", async () => {
+  reset();
+  const j = await call(LEGACY);
   assert.equal(reserves().length, 0);
   assert.equal(S.google.length, 0);
   assert.deepEqual(j.searchNeeded, ["hotel", "restaurant", "places"]);
