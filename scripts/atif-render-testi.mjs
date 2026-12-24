@@ -95,7 +95,10 @@ const OLC = (el) => {
   // Örtülme: yazının GERÇEK kutusu (Range) üzerinde 5 nokta; hepsi atfın kendisine düşmeli (kısmi örtülme de yakalanır).
   const rg = document.createRange(); rg.selectNodeContents(el); const tr = rg.getBoundingClientRect();
   const noktalar = [0.04, 0.25, 0.5, 0.75, 0.96].map((f) => [tr.left + tr.width * f, tr.top + tr.height / 2]);
+  // pointer-events:none olan bir katman da görsel olarak örter; isabet testi onu atlamasın diye ölçüm anında herkes "auto".
+  const zorla = document.createElement("style"); zorla.textContent = "*,*::before,*::after{pointer-events:auto!important}"; document.head.appendChild(zorla);
   const ortulu = noktalar.filter(([x, y]) => { const u = document.elementFromPoint(x, y); return !u || !(u === el || el.contains(u)); }).length;
+  zorla.remove();
   return {
     metin: el.textContent.trim(), translate: el.getAttribute("translate"), font: cs.fontSize, renk: cs.color, tek_satir: r.height > 0 && r.height <= line * 1.5,
     ekranda: r.width > 0 && r.height > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight,
@@ -128,6 +131,7 @@ async function pikselKontrast(page, h) {
 
 const browser = await chromium.launch();
 const rows = [], fails = [];
+let negatifYapildi = false;
 const YUZEYLER = { kesif: true, seyahat: true, bugun: false, "otomatik-tamamlama": false }; // değer: fotoğraf yazarı beklenir mi
 const TEMALAR = process.env.ATIF_TEMA ? [process.env.ATIF_TEMA] : ["glass", "violet", "orbit", "ocean", "mono", "sun", "aurora"]; // ThemeSwitcher.tsx ile aynı liste
 for (const tema of TEMALAR) for (const [yuzey, fotoBekle] of Object.entries(YUZEYLER)) {
@@ -162,7 +166,19 @@ for (const tema of TEMALAR) for (const [yuzey, fotoBekle] of Object.entries(YUZE
   await page.evaluate(() => document.getAnimations().forEach((a) => { try { a.finish(); } catch { /* sonsuz animasyon */ } })); // giriş animasyonu (opaklık 0→1) bitsin
   const kapsam = yuzey === "bugun" ? page.locator('[data-bolum="bugun-kartlari"]') : page.locator("[data-yuzey]");
   const atif = kapsam.locator('[data-testid="google-maps-attribution"]');
-  const olc = async (h, tur) => rows.push({ tema, yuzey, tur, ...(await h.evaluate(OLC)), kontrast: await pikselKontrast(page, h) });
+  const olc = async (h, tur) => {
+    rows.push({ tema, yuzey, tur, ...(await h.evaluate(OLC)), kontrast: await pikselKontrast(page, h) });
+    if (negatifYapildi) return;
+    // Negatif kontrol (bir kez): atfın üstüne pointer-events:none siyah katman konur; ölçüm onu "örtülü" bulmalı.
+    negatifYapildi = true;
+    const bulundu = await h.evaluate((el, olcKaynak) => {
+      const r = el.getBoundingClientRect(), k = document.createElement("div");
+      Object.assign(k.style, { position: "fixed", left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px", background: "#000", pointerEvents: "none", zIndex: 2147483647 });
+      document.body.appendChild(k);
+      const sonuc = (0, eval)("(" + olcKaynak + ")")(el).ustte; k.remove(); return sonuc;
+    }, OLC.toString());
+    if (bulundu !== false) fails.push("negatif kontrol: pointer-events:none örtücü katman yakalanmadı");
+  };
   const merkeze = (loc) => loc.evaluate((e) => e.scrollIntoView({ block: "center", inline: "nearest" }));
   if (yuzey === "kesif" || yuzey === "seyahat") {
     const kartlar = page.locator('[data-yuzey] article:has([data-testid="place-photos"])');
