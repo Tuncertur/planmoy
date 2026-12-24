@@ -92,9 +92,10 @@ const OLC = (el) => {
     }
   }
   const line = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.3;
-  // Örtülme: yazının GERÇEK kutusu (Range) üzerinde 5 nokta; hepsi atfın kendisine düşmeli (kısmi örtülme de yakalanır).
+  // Örtülme: yazının GERÇEK kutusu (Range) üzerinde 15 nokta; hepsi atfın kendisine düşmeli (kısmi örtülme de yakalanır).
   const rg = document.createRange(); rg.selectNodeContents(el); const tr = rg.getBoundingClientRect();
-  const noktalar = [0.04, 0.25, 0.5, 0.75, 0.96].map((f) => [tr.left + tr.width * f, tr.top + tr.height / 2]);
+  // 3 satır x 5 sütun ızgara: yalnız orta çizgi değil, yazının üst ve alt kısmını örten katman da yakalanır.
+  const noktalar = [0.2, 0.5, 0.8].flatMap((fy) => [0.04, 0.25, 0.5, 0.75, 0.96].map((f) => [tr.left + tr.width * f, tr.top + tr.height * fy]));
   // pointer-events:none olan bir katman da görsel olarak örter; isabet testi onu atlamasın diye ölçüm anında herkes "auto".
   const zorla = document.createElement("style"); zorla.textContent = "*,*::before,*::after{pointer-events:auto!important}"; document.head.appendChild(zorla);
   const ortulu = noktalar.filter(([x, y]) => { const u = document.elementFromPoint(x, y); return !u || !(u === el || el.contains(u)); }).length;
@@ -169,15 +170,18 @@ for (const tema of TEMALAR) for (const [yuzey, fotoBekle] of Object.entries(YUZE
   const olc = async (h, tur) => {
     rows.push({ tema, yuzey, tur, ...(await h.evaluate(OLC)), kontrast: await pikselKontrast(page, h) });
     if (negatifYapildi) return;
-    // Negatif kontrol (bir kez): atfın üstüne pointer-events:none siyah katman konur; ölçüm onu "örtülü" bulmalı.
+    // Negatif kontroller (bir kez): pointer-events:none siyah katman (a) tüm atfı, (b) yalnız yazının ÜST %35'ini,
+    // (c) yalnız ALT %35'ini örter; ölçüm üçünü de "örtülü" bulmalı.
     negatifYapildi = true;
-    const bulundu = await h.evaluate((el, olcKaynak) => {
-      const r = el.getBoundingClientRect(), k = document.createElement("div");
-      Object.assign(k.style, { position: "fixed", left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px", background: "#000", pointerEvents: "none", zIndex: 2147483647 });
-      document.body.appendChild(k);
-      const sonuc = (0, eval)("(" + olcKaynak + ")")(el).ustte; k.remove(); return sonuc;
-    }, OLC.toString());
-    if (bulundu !== false) fails.push("negatif kontrol: pointer-events:none örtücü katman yakalanmadı");
+    for (const [ad, y0, y1] of [["tam", 0, 1], ["üst şerit", 0, 0.35], ["alt şerit", 0.65, 1]]) {
+      const bulundu = await h.evaluate((el, [olcKaynak, y0, y1]) => {
+        const rg = document.createRange(); rg.selectNodeContents(el); const r = rg.getBoundingClientRect(), k = document.createElement("div");
+        Object.assign(k.style, { position: "fixed", left: r.left + "px", top: r.top + r.height * y0 + "px", width: r.width + "px", height: r.height * (y1 - y0) + "px", background: "#000", pointerEvents: "none", zIndex: 2147483647 });
+        document.body.appendChild(k);
+        const sonuc = (0, eval)("(" + olcKaynak + ")")(el).ustte; k.remove(); return sonuc;
+      }, [OLC.toString(), y0, y1]);
+      if (bulundu !== false) fails.push(`negatif kontrol (${ad}): pointer-events:none örtücü katman yakalanmadı`);
+    }
   };
   const merkeze = (loc) => loc.evaluate((e) => e.scrollIntoView({ block: "center", inline: "nearest" }));
   if (yuzey === "kesif" || yuzey === "seyahat") {
@@ -195,12 +199,16 @@ for (const tema of TEMALAR) for (const [yuzey, fotoBekle] of Object.entries(YUZE
       // Fotoğraf GERÇEKTEN yüklenmiş olmalı (boş kutu yanındaki yazar satırı testi geçirmesin).
       const yuklu = await kart.locator('[data-testid="place-photos"] img').evaluateAll(async (imgs) => {
         await Promise.all(imgs.map((im) => (im.complete ? null : new Promise((r) => { im.onload = im.onerror = r; }))));
-        return imgs.length > 0 && imgs.every((im) => im.complete && im.naturalWidth > 0 && im.getBoundingClientRect().height > 0);
+        const iyi = imgs.filter((im) => im.complete && im.naturalWidth > 0 && im.getBoundingClientRect().width > 0 && im.getBoundingClientRect().height > 0);
+        return { toplam: imgs.length, iyi: iyi.length, farkli: new Set(iyi.map((im) => im.currentSrc || im.src)).size };
       });
-      if (!yuklu) fails.push(`${tema}/${yuzey}: ${i + 1}. kartta fotoğraf yüklenmedi`);
       const kredi = kart.locator('[data-testid="photo-credit"]');
       if ((await kredi.count()) !== 1) { fails.push(`${tema}/${yuzey}: ${i + 1}. kartta yazar atfı yok`); continue; }
-      if (i === 0 && !(await kredi.textContent()).includes(YAZAR2)) fails.push(`${tema}/${yuzey}: iki fotoğraflı kartta ikinci yazar yok`);
+      const ikiYazarli = (await kredi.textContent()).includes(YAZAR2);
+      if (i === 0 && !ikiYazarli) fails.push(`${tema}/${yuzey}: iki fotoğraflı kartta ikinci yazar yok`);
+      // Gösterilen her fotoğraf GERÇEKTEN çizilmiş olmalı: iki yazarlı kartta iki farklı görsel, diğerlerinde bir.
+      const bekl = ikiYazarli ? 2 : 1;
+      if (yuklu.toplam !== bekl || yuklu.iyi !== bekl || yuklu.farkli !== bekl) fails.push(`${tema}/${yuzey}: ${i + 1}. kartta ${bekl} fotoğraf bekleniyordu, çizilen ${yuklu.iyi}/${yuklu.toplam} (farklı ${yuklu.farkli})`);
       await olc(await kredi.elementHandle(), "foto-yazar");
     }
   } else if (yuzey === "bugun") {
