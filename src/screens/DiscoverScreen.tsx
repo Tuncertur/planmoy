@@ -207,7 +207,7 @@ export function DiscoverScreen({ userId }: { userId: string }) {
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {visible.map((place) => (
           <article key={place.id} className="orbit-card overflow-hidden p-4">
-            <PlacePhotos photos={place.photos} credits={place.photoCredits} alt={place.name} />
+            <PlacePhotos photos={place.photos} credits={place.photoCredits} sources={place.photoSources} alt={place.name} />
             <p className="text-xs text-[var(--color-cyan-300)]">{tt(categoryLabel[category])}</p>
             <h3 className="mt-1 font-medium">{place.name}</h3>
             <p className="text-sm text-[var(--color-mist-500)]">{place.address}</p>

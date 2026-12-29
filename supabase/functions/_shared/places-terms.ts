@@ -30,6 +30,18 @@ export function photoCredits(photo: unknown): PhotoCredit[] {
   return out;
 }
 
+/** 29.12 Merkez: fotoğrafın Google Maps kaynak bağlantısı (Photo.googleMapsUri). Yalnız https + google.com kalır, yoksa null. */
+export function photoSourceUri(photo: unknown): string | null {
+  const u = photo && typeof photo === "object" ? (photo as { googleMapsUri?: unknown }).googleMapsUri : null;
+  if (typeof u !== "string") return null;
+  try {
+    const url = new URL(u.startsWith("//") ? `https:${u}` : u);
+    return url.protocol === "https:" && GOOGLE_HOST.test(url.hostname) ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Ücretli arama rezervasyonu reddedildiğinde istemciye ne söyleneceği. Aynı istek zaten sürüyorsa limit değil, "Yenile". */
 /** Maliyet denetimi okunamadıysa ya da istek geçersizse limit değil, "liste getirilemedi" denir (çağrı yine yapılmaz). */
 const CAP_REASONS = new Set(["project-cap-reached", "monthly-cost-cap-reached", "monthly-query-limit-reached", "plan-has-no-paid-api"]);

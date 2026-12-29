@@ -37,13 +37,15 @@ const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR
 const YAZAR = "Ayşe Testyazar";
 const YAZAR2 = "Boris Ikinciyazar";
 const FOTO1 = "https://places.googleapis.example/foto.jpg", FOTO2 = "https://places.googleapis.example/foto2.jpg";
+// 29.12 Merkez: fotoğrafın googleMapsUri kaynağı. İlk kartta iki geçerli kaynak; diğerlerinde google.com dışı kaynak → bağlantı OLMAMALI.
+const KAYNAK1 = "https://www.google.com/maps/photo/1", KAYNAK2 = "https://www.google.com/maps/photo/2", KOTU_KAYNAK = "https://evil.example/photo";
 // Çoklu fotoğraf: her listenin ilk kartında iki farklı yazara ait iki fotoğraf → ikisinin adı da görünmeli.
 const place = (id, category) => ({
   id, name: `Test ${category} ${id}`, address: "Tverskaya 1, Moskova", phone: null, priceLevel: null, rating: 4.5, userRatingCount: 10,
   distanceMeters: 900, mapsUrl: "https://maps.google.com/?cid=1", websiteUrl: null, category,
   ...(/1$/.test(id)
-    ? { photos: [FOTO1, FOTO2], photoCredits: [{ name: YAZAR, uri: "https://maps.google.com/maps/contrib/1" }, { name: YAZAR2, uri: "https://maps.google.com/maps/contrib/2" }] }
-    : { photos: [FOTO1], photoCredits: [{ name: YAZAR, uri: "https://maps.google.com/maps/contrib/1" }] }),
+    ? { photos: [FOTO1, FOTO2], photoSources: [KAYNAK1, KAYNAK2], photoCredits: [{ name: YAZAR, uri: "https://maps.google.com/maps/contrib/1" }, { name: YAZAR2, uri: "https://maps.google.com/maps/contrib/2" }] }
+    : { photos: [FOTO1], photoSources: [KOTU_KAYNAK], photoCredits: [{ name: YAZAR, uri: "https://maps.google.com/maps/contrib/1" }] }),
 });
 async function taklit(route) {
   const req = route.request();
@@ -224,6 +226,14 @@ for (const tema of TEMALAR) for (const [yuzey, fotoBekle] of Object.entries(YUZE
       for (const y of [YAZAR, YAZAR2]) if (metin.includes(y) !== beklYazar.includes(y)) fails.push(`${tema}/${yuzey}: ${i + 1}. kartta yazar "${y}" ${beklYazar.includes(y) ? "yok" : "fazladan var"}`);
       const bekl = beklFoto.length;
       if (yuklu.toplam !== bekl || yuklu.iyi !== bekl || yuklu.farkli !== bekl || JSON.stringify(yuklu.urller) !== JSON.stringify([...beklFoto].sort())) fails.push(`${tema}/${yuzey}: ${i + 1}. kartta fotoğraflar ${JSON.stringify(beklFoto)} bekleniyordu, çizilen ${yuklu.iyi}/${yuklu.toplam} ${JSON.stringify(yuklu.urller)}`);
+      // Fotoğraf kaynağı (googleMapsUri): her fotoğraf kendi kaynağına bağlı; atıf satırında "Google Maps" sağlayıcı bağlantısı.
+      const beklKaynak = i === 0 ? [KAYNAK1, KAYNAK2] : [];
+      const kaynaklar = await kart.locator('[data-testid="place-photos"] a[data-testid="photo-source"]').evaluateAll((as) => as.map((a) => ({ href: a.getAttribute("href"), img: a.querySelector("img")?.getAttribute("src") ?? null })));
+      const beklCift = beklKaynak.map((h, j) => ({ href: h, img: beklFoto[j] }));
+      if (JSON.stringify(kaynaklar) !== JSON.stringify(beklCift)) fails.push(`${tema}/${yuzey}: ${i + 1}. kartta fotoğraf kaynakları ${JSON.stringify(beklCift)} bekleniyordu, bulunan ${JSON.stringify(kaynaklar)}`);
+      const saglayici = await kredi.locator('a[data-testid="photo-provider"]').evaluateAll((as) => as.map((a) => ({ href: a.getAttribute("href"), metin: a.textContent, translate: a.getAttribute("translate") })));
+      const beklSag = beklKaynak.length ? [{ href: KAYNAK1, metin: "Google Maps", translate: "no" }] : [];
+      if (JSON.stringify(saglayici) !== JSON.stringify(beklSag)) fails.push(`${tema}/${yuzey}: ${i + 1}. kartta sağlayıcı atfı ${JSON.stringify(beklSag)} bekleniyordu, bulunan ${JSON.stringify(saglayici)}`);
       await olc(await kredi.elementHandle(), "foto-yazar");
     }
   } else if (yuzey === "bugun") {

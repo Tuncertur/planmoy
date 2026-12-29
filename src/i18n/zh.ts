@@ -521,6 +521,7 @@ const t: Record<string, string> = {
  "Personal wardrobe": "个人衣橱",
  "saved pieces": "件已保存单品",
  "Photo": "照片",
+ "Photo source: Google Maps": "照片来源：Google Maps",
  "Add your first piece; outfit advice becomes personal to your wardrobe.": "添加你的第一件单品；搭配建议将根据你的衣橱量身定制。",
  "Item name": "单品名称",
  "e.g. navy shirt": "例如：藏青色衬衫",

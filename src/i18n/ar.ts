@@ -521,6 +521,7 @@ const t: Record<string, string> = {
  "Personal wardrobe": "الخزانة الشخصية",
  "saved pieces": "قطع محفوظة",
  "Photo": "صورة",
+ "Photo source: Google Maps": "مصدر الصورة: Google Maps",
  "Add your first piece; outfit advice becomes personal to your wardrobe.": "أضف قطعتك الأولى؛ وستصبح نصائح الإطلالات مخصصة لخزانتك.",
  "Item name": "اسم القطعة",
  "e.g. navy shirt": "مثل: قميص كحلي",

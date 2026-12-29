@@ -21,6 +21,17 @@ export function visibleCredits(credits: readonly (PhotoCredit | null | undefined
   return out;
 }
 
+/** 29.12: fotoğrafın Google Maps kaynak bağlantısı; yalnız https + google.com, aksi hâlde null. */
+export function photoSource(uri: unknown): string | null {
+  if (typeof uri !== "string") return null;
+  try {
+    const u = new URL(uri);
+    return u.protocol === "https:" && GOOGLE_HOST.test(u.hostname) ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Places verisi gösterilen listede atıf, en az bir sonuç varken gösterilir. */
 export function showGoogleMapsAttribution(count: number): boolean {
   return count > 0;

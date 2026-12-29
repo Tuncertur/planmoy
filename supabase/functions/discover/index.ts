@@ -11,7 +11,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { getEntitlement } from "../_shared/cost-cap.ts";
 import { distanceInMeters } from "../_shared/geo.ts";
 import { logProviderError } from "../_shared/provider-log.ts";
-import { photoCredits as creditsOf, searchDenialOutcome, type PhotoCredit } from "../_shared/places-terms.ts";
+import { photoCredits as creditsOf, photoSourceUri, searchDenialOutcome, type PhotoCredit } from "../_shared/places-terms.ts";
 import { discoverSearchCaps, freeSearchUserCap, idemKeyFor, monthKey, projectCapFromEnv, reservePaidApi, settlePaidApi } from "../_shared/paid-api.ts";
 
 const corsHeaders = {
@@ -112,8 +112,8 @@ serve(async (req) => {
 
   // 24.12 Merkez (Google şartları): fotoğraf saklanmaz. Google'dan kısa ömürlü photoUri istenir (anahtar URL'de değil,
   // başlıkta), yanıtla birlikte yazar atfı döner. Ücret $0.007/adet: rezerve → gerçekleşenle mutabakat; tavan doluysa yok.
-  async function freshPhotos(placeId: string, googlePhotos: any[]): Promise<{ urls: string[]; credits: PhotoCredit[] }> {
-    const none = { urls: [] as string[], credits: [] as PhotoCredit[] };
+  async function freshPhotos(placeId: string, googlePhotos: any[]): Promise<{ urls: string[]; credits: PhotoCredit[]; sources: (string | null)[] }> {
+    const none = { urls: [] as string[], credits: [] as PhotoCredit[], sources: [] as (string | null)[] };
     if (!paidAllowed || !googlePhotos.length) return none;
     const photoCount = Math.min(photosPerPlace, googlePhotos.length);
     const photoReserve = 0.007 * photoCount;
@@ -123,7 +123,7 @@ serve(async (req) => {
     });
     if (!photoRes.allowed) return none;
     let fetchedPhotos = 0;
-    const out = { urls: [] as string[], credits: [] as PhotoCredit[] };
+    const out = { urls: [] as string[], credits: [] as PhotoCredit[], sources: [] as (string | null)[] };
     for (let i = 0; i < photoCount; i++) {
       try {
         const name = String(googlePhotos[i]?.name ?? "");
@@ -137,6 +137,7 @@ serve(async (req) => {
         const uri = typeof media?.photoUri === "string" && media.photoUri.startsWith("https://") ? media.photoUri : null;
         if (!uri) continue;
         out.urls.push(uri);
+        out.sources.push(photoSourceUri(googlePhotos[i])); // her fotoğrafın Google Maps kaynağı (urls ile aynı sıra)
         out.credits.push(...creditsOf(googlePhotos[i]));
       } catch {
         continue;
@@ -224,7 +225,7 @@ serve(async (req) => {
     const mapped = await Promise.all(
       rawPlaces.map(async (p: any) => {
         const placeId = p.id ?? crypto.randomUUID();
-        const { urls: photos, credits: photoCredits } = await freshPhotos(placeId, Array.isArray(p.photos) ? p.photos : []);
+        const { urls: photos, credits: photoCredits, sources: photoSources } = await freshPhotos(placeId, Array.isArray(p.photos) ? p.photos : []);
         return {
           id: placeId,
           name: p.displayName?.text ?? "Unnamed place",
@@ -243,6 +244,7 @@ serve(async (req) => {
           websiteUrl: p.websiteUri ?? null,
           photos,
           photoCredits,
+          photoSources,
           category: cat,
         };
       })

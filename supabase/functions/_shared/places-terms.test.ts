@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { photoCredits, searchDenialOutcome } from "./places-terms.ts";
+import { photoCredits, photoSourceUri, searchDenialOutcome } from "./places-terms.ts";
 
 test("yazar atfı: tüm yazarlar, protokolsüz bağlantı https olur, başka alan adı ve boş ad düşer", () => {
   assert.deepEqual(photoCredits({ authorAttributions: [{ displayName: " Ayşe K. ", uri: "//maps.google.com/maps/contrib/123", photoUri: "//lh3.googleusercontent.com/a" }, { displayName: "Ali", uri: "https://www.google.com/maps/contrib/9" }] }),
@@ -39,4 +39,20 @@ test("discover: fotoğraf ve mekân içeriği kalıcı saklanmaz, anahtar URL'ye
   assert.match(s, /searchDenialOutcome\(searchRes\.reason, plan\)/);
   // Otomatik akış yine ücretli rezervasyondan önce döner.
   assert.ok(s.indexOf("if (cacheOnly)") > 0 && s.indexOf("if (cacheOnly)") < s.indexOf("reservePaidApi(admin, { period,\n      userId: user.id, surface: \"discover-search\""));
+});
+
+test("29.12 fotoğraf kaynağı: googleMapsUri yalnız https + google.com ise kalır", () => {
+  assert.equal(photoSourceUri({ googleMapsUri: "https://www.google.com/maps/photo/1" }), "https://www.google.com/maps/photo/1");
+  assert.equal(photoSourceUri({ googleMapsUri: "//maps.google.com/p" }), "https://maps.google.com/p");
+  assert.equal(photoSourceUri({ googleMapsUri: "http://www.google.com/maps" }), null);
+  assert.equal(photoSourceUri({ googleMapsUri: "https://evil.example/google.com" }), null);
+  assert.equal(photoSourceUri({ googleMapsUri: "javascript:alert(1)" }), null);
+  assert.equal(photoSourceUri({}), null);
+  assert.equal(photoSourceUri(null), null);
+});
+
+test("29.12 discover her fotoğrafın kaynağını urls ile aynı sırada döner", () => {
+  const src = readFileSync(new URL("../discover/index.ts", import.meta.url), "utf8");
+  assert.match(src, /out\.urls\.push\(uri\);\s*out\.sources\.push\(photoSourceUri\(googlePhotos\[i\]\)\)/);
+  assert.match(src, /photoSources,/);
 });

@@ -24,6 +24,7 @@ export type TravelPlace = {
   category: string;
   photos?: string[];
   photoCredits?: { name: string; uri: string | null }[];
+  photoSources?: (string | null)[];
 };
 
 type Groups = { hotel: TravelPlace[]; restaurant: TravelPlace[]; places: TravelPlace[] };

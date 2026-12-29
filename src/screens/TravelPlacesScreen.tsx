@@ -135,7 +135,7 @@ export function TravelPlacesScreen({ userId, category, title }: { userId: string
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {sorted.map((place: TravelPlace) => (
           <article key={place.id} className="orbit-card overflow-hidden p-4">
-            <PlacePhotos photos={place.photos} credits={place.photoCredits} alt={place.name} />
+            <PlacePhotos photos={place.photos} credits={place.photoCredits} sources={place.photoSources} alt={place.name} />
             <h3 className="font-medium [overflow-wrap:anywhere]">{place.name}</h3>
             <p className="mt-1 flex items-start gap-1.5 text-xs text-[var(--color-mist-500)]">
               <MapPin size={12} className="mt-0.5 shrink-0" /> <span className="min-w-0 [overflow-wrap:anywhere]">{place.address}</span>
