@@ -12,6 +12,8 @@ P -d t -c "create extension if not exists pgcrypto; create schema auth; create t
  grant usage on schema auth, storage to anon, authenticated, service_role;" >/dev/null
 U1=11111111-1111-4111-8111-111111111111; U2=22222222-2222-4222-8222-222222222222
 P -d t -c "insert into auth.users(id,email) values ('$U1','a@x'),('$U2','b@x')" >/dev/null
+# Canlı sapma benzetimi (29.12): depoda olmayan, anon'a açık SECURITY DEFINER fonksiyon; 0040 kapatmalı
+P -d t -c "create function public.get_ai_hourly_limit(p_user_id uuid) returns integer language plpgsql security definer as \$\$ declare p text; begin select plan into p from subscriptions where user_id = p_user_id; return case coalesce(p,'free') when 'studio' then 125 else 60 end; end \$\$;" >/dev/null
 for m in $(ls "$MIGDIR"/*.sql | sort); do P -d t -f "$m" >/dev/null 2>"$PGTMP/e" || { echo "migration hatasi $m"; head -3 "$PGTMP/e"; exit 2; }; done
 # Supabase varsayılan yetkileri: RLS tek bariyer olsun
 P -d t -c "grant all on all tables in schema public to anon, authenticated; grant all on all tables in schema storage to anon, authenticated;" >/dev/null
@@ -109,6 +111,13 @@ isblocked "U1 kurban adina maliyet yazamaz (charge_user_cost)" "$(A $U1 "select 
 isblocked "U1 kurban adina ai kaydi yazamaz" "$(A $U1 "select check_and_log_ai_usage('$U2','x',1)")"
 isblocked "anon webhook olayi talep edemez (DoS)" "$(A anon "select claim_webhook_event('evt_1','x',60)")"
 isblocked "U1 en cok harcayanlari goremez" "$(A $U1 "select paid_api_top_spenders('2026-11',5)")"
+isblocked "anon baskasinin planini ogrenemez (get_ai_hourly_limit, 0040)" "$(A anon "select get_ai_hourly_limit('$U2')")"
+isblocked "U1 baskasinin planini ogrenemez (get_ai_hourly_limit, 0040)" "$(A $U1 "select get_ai_hourly_limit('$U2')")"
+isblocked "anon hiz siniri tetigini dogrudan cagiramaz" "$(A anon "select enforce_public_booking_rate_limit()")"
+echo "S5b rezervasyon butunlugu"
+isblocked "anon baska isletmenin hizmetiyle randevu ekleyemez" "$(A anon "insert into appointments(business_id,professional_id,service_id,customer_name,customer_email,starts_at,ends_at,status) values ('b2000000-0000-4000-8000-000000000002','c1000000-0000-4000-8000-000000000001','d1000000-0000-4000-8000-000000000001','x','x@x',now()+interval '4 day',now()+interval '4 day 1 hour','pending')")"
+isblocked "anon bitisi baslangictan once randevu ekleyemez" "$(A anon "insert into appointments(business_id,professional_id,service_id,customer_name,customer_email,starts_at,ends_at,status) values ('b2000000-0000-4000-8000-000000000002','c2000000-0000-4000-8000-000000000002','d2000000-0000-4000-8000-000000000002','x','x@x',now()+interval '5 day 1 hour',now()+interval '5 day','pending')")"
+isblocked "anon randevu okuyamaz (rezervasyon kisisel verisi)" "$(A anon "select count(*) from appointments")"
 echo "S6 kötüye kullanım: hız sınırı"
 for i in $(seq 1 40); do
   P -d t -c "set role anon; insert into appointments(business_id,professional_id,service_id,customer_name,customer_email,starts_at,ends_at,status) values ('b2000000-0000-4000-8000-000000000002','c2000000-0000-4000-8000-000000000002','d2000000-0000-4000-8000-000000000002','spam$i','s@x',now()+interval '$((i+5)) day',now()+interval '$((i+5)) day 1 hour','pending')" >/dev/null 2>&1
