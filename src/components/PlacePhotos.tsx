@@ -28,7 +28,7 @@ export function PlacePhotos({ photos, credits, sources, alt }: { photos?: string
             <>
               {tt({ tr: "Fotoğraf", en: "Photo" })}:{" "}
               {names.map((c, i) => (
-                <span key={`${c.name}-${i}`}>
+                <span key={`${c.name}-${i}`} data-testid="photo-author">
                   {i > 0 && ", "}
                   {c.uri ? <a href={c.uri} target="_blank" rel="noreferrer" className="hover:underline">{c.name}</a> : c.name}
                 </span>

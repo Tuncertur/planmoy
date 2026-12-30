@@ -184,7 +184,8 @@ for (const tema of TEMALAR) for (const [yuzey, fotoBekle] of Object.entries(YUZE
   const kapsam = yuzey === "bugun" ? page.locator('[data-bolum="bugun-kartlari"]') : page.locator("[data-yuzey]");
   const atif = kapsam.locator('[data-testid="google-maps-attribution"]');
   const olc = async (h, tur) => {
-    rows.push({ tema, yuzey, tur, ...(await h.evaluate(OLC)), kontrast: await pikselKontrast(page, h) });
+    // Tek yazar öğesi satır içi bir parça: piksel kontrastı satırın tamamında (foto-yazar) ölçülür; burada görünürlük ölçülür.
+    rows.push({ tema, yuzey, tur, ...(await h.evaluate(OLC)), kontrast: tur === "foto-yazar-tek" ? null : await pikselKontrast(page, h) });
     if (negatifYapildi) return;
     // Negatif kontroller (bir kez): pointer-events:none siyah katman (a) tüm atfı, (b) yalnız yazının ÜST %35'ini,
     // (c) yalnız ALT %35'ini örter; ölçüm üçünü de "örtülü" bulmalı.
@@ -204,8 +205,10 @@ for (const tema of TEMALAR) for (const [yuzey, fotoBekle] of Object.entries(YUZE
     const kartlar = page.locator('[data-yuzey] article:has([data-testid="place-photos"])');
     try { await kartlar.nth(2).waitFor({ timeout: 15000 }); } catch { fails.push(`${tema}/${yuzey}: 3 sonuç kartı çizilmedi`); }
     const n = await kartlar.count();
-    // Listenin "Google Maps" atfı: ilk sonucu gören kullanıcı atfı KAYDIRMADAN görmeli.
-    if (n) await merkeze(kartlar.first());
+    // Listenin "Google Maps" atfı: ilk sonuç çizildiğinde kullanıcı HİÇ KAYDIRMADAN atfı görmeli.
+    // Ölçüm sayfa başında yapılır (merkeze yok); ilk kart da bu anda ekranda olmalı.
+    await page.evaluate(() => { window.scrollTo(0, 0); for (const e of document.querySelectorAll("*")) if (e.scrollTop) e.scrollTop = 0; });
+    if (n) { const ilk = await kartlar.first().evaluate((e) => { const r = e.getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; }); if (!ilk) fails.push(`${tema}/${yuzey}: ilk sonuç kaydırmadan ekranda değil`); }
     const say = await atif.count();
     if (say !== 1) fails.push(`${tema}/${yuzey}: liste atfı ${say} adet (beklenen 1)`);
     for (const h of await atif.elementHandles()) await olc(h, "google-maps");
@@ -235,6 +238,10 @@ for (const tema of TEMALAR) for (const [yuzey, fotoBekle] of Object.entries(YUZE
       const beklSag = beklKaynak.length ? [{ href: KAYNAK1, metin: "Google Maps", translate: "no" }] : [];
       if (JSON.stringify(saglayici) !== JSON.stringify(beklSag)) fails.push(`${tema}/${yuzey}: ${i + 1}. kartta sağlayıcı atfı ${JSON.stringify(beklSag)} bekleniyordu, bulunan ${JSON.stringify(saglayici)}`);
       await olc(await kredi.elementHandle(), "foto-yazar");
+      // Her yazar AYRI ölçülür: biri CSS ile gizlenir/örtülürse kapsayıcı ölçümü bunu kaçırmasın.
+      const yazarlar = kart.locator('[data-testid="photo-author"]');
+      if ((await yazarlar.count()) !== beklYazar.length) fails.push(`${tema}/${yuzey}: ${i + 1}. kartta yazar öğesi ${await yazarlar.count()} (beklenen ${beklYazar.length})`);
+      for (const h of await yazarlar.elementHandles()) await olc(h, "foto-yazar-tek");
     }
   } else if (yuzey === "bugun") {
     // Google içeriği gösteren HER kart (otel, restoran) kendi atfını taşımalı.
@@ -270,6 +277,11 @@ for (const r of rows) {
   if (r.gizli) fails.push(`${ad}: gizli (${r.gizli})`);
   if (r.kirpilan) fails.push(`${ad}: kırpılıyor (${r.kirpilan})`);
   if (!r.ustte) fails.push(`${ad}: üstü başka öğeyle örtülü`);
+  if (r.tur === "foto-yazar-tek") {
+    if (![YAZAR, YAZAR2].some((y) => r.metin.includes(y))) fails.push(`${ad}: yazar adı yok ("${r.metin}")`);
+    if (parseFloat(r.font) < 12) fails.push(`${ad}: yazı ${r.font}`);
+    continue;
+  }
   if (r.tur === "foto-yazar") {
     if (!r.metin.includes(YAZAR)) fails.push(`${ad}: yazar adı yok`);
     if (parseFloat(r.font) < 12) fails.push(`${ad}: yazı ${r.font}`);
