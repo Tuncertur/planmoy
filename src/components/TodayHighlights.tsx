@@ -7,6 +7,7 @@ import { useTravelData } from "../lib/useTravelData";
 import { usePlan } from "../lib/usePlan";
 import { tt } from "../lib/i18n";
 import { aiErrorMessage } from "../lib/aiMessage";
+import { GoogleMapsAttribution } from "./GoogleMapsAttribution";
 
 // Kullanıcının isteğiyle: uygulama açıldığında (elle adres varsa o adrese,
 // yoksa GPS'e göre) 30-50 km içindeki en popüler otel/restoran/gezilecek
@@ -71,6 +72,7 @@ export function TodayHighlights({ userId }: { userId: string }) {
             </span>
             <p className="mt-2 text-xs text-[var(--color-mist-500)]">{tt({ tr: "Bölgedeki popüler otel", en: "Popular hotel nearby" })}</p>
             <p className="mt-1 text-sm font-medium">{topHotel ? topHotel.name : "—"}</p>
+            {topHotel && <GoogleMapsAttribution align="left" />}
           </article>
           <article className="orbit-card p-4">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--color-cyan-400)]/12">
@@ -78,6 +80,7 @@ export function TodayHighlights({ userId }: { userId: string }) {
             </span>
             <p className="mt-2 text-xs text-[var(--color-mist-500)]">{tt({ tr: "Bölgedeki popüler restoran", en: "Popular restaurant nearby" })}</p>
             <p className="mt-1 text-sm font-medium">{topRestaurant ? topRestaurant.name : "—"}</p>
+            {topRestaurant && <GoogleMapsAttribution align="left" />}
           </article>
       </>
       <article className="orbit-card p-4">

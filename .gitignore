@@ -15,3 +15,5 @@ android/local.properties
 android/app/release/
 *.jks
 *.keystore
+.test-dist
+.test-dist-atif

@@ -118,7 +118,7 @@ test("(d) eski şehrin geç gelen sonucu yeni şehrin verisini ezmez; oturum de�
 
 test("sunucu: cacheOnly isteğinde ücretli arama/fotoğraf rezervasyonundan önce döner", () => {
   const s = readFileSync("supabase/functions/discover/index.ts", "utf8");
-  assert.match(s, /cacheOnly\s*=\s*body\.cacheOnly === true|const cacheOnly = .*=== true/);
+  assert.match(s, /const cacheOnly = body\.cacheOnly !== false;/, "bayraksız istek ücretli arama yapmamalı (yalnız açık cacheOnly:false)");
   const fetchOne = s.slice(s.indexOf("async function fetchOne"));
   const guard = fetchOne.indexOf("if (cacheOnly)");
   assert.ok(guard > 0, "fetchOne içinde cacheOnly kontrolü yok");
