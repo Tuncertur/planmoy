@@ -184,3 +184,11 @@ html[data-theme="glass"] .app-shell .fire-score-band p { color: #e6edf9 !importa
 html[data-theme="glass"] .app-shell .quick-actions-personal-list a { background: rgba(255,255,255,.08) !important; border: 1px solid rgba(255,255,255,.22) !important; }
 html[data-theme="glass"] .app-shell .quick-actions-personal-list a b { color: #fff !important; }
 html[data-theme="glass"] .app-shell .quick-actions-personal-list a small { color: #c9d6ee !important; }
+
+/* Fiyat sayfasının zemini her temada açık renk: cam temanın beyaz yazıları orada okunmuyordu */
+html[data-theme="glass"] .pricing-page h1, html[data-theme="glass"] .pricing-page h2,
+html[data-theme="glass"] .pricing-page .auth-brand { color: #173e6c !important; }
+html[data-theme="glass"] .pricing-page p { color: #4f6b86 !important; }
+html[data-theme="glass"] .pricing-page .eyebrow, html[data-theme="glass"] .pricing-page .auth-brand span { color: #1760a3 !important; }
+html[data-theme="glass"] .pricing-page a:not(.pricing-cta):not(.auth-brand) { color: #1760a3; }
+.pricing-cta.pricing-cta-closed, .pricing-card.featured .pricing-cta.pricing-cta-closed { background: #eef2f6; color: #4f6b86; cursor: default; transform: none; }

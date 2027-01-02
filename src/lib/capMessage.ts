@@ -1,9 +1,10 @@
 import { tt } from "./i18n";
-import { isNativeApp } from "./paddle";
+import { isNativeApp, WEB_SATIS_ACIK } from "./paddle";
 
-/** Keşif limiti mesajı. Mağaza uygulamasında (IAP kuralları: Apple 3.1.1) satın almaya yönlendiren ifade KULLANILMAZ. */
+/** Keşif limiti mesajı. Mağaza uygulamasında (IAP kuralları: Apple 3.1.1) satın almaya yönlendiren ifade KULLANILMAZ;
+ *  web satışı kapalıyken web'de de aynı metin gösterilir. */
 export function capMessage(reason: "user" | "pool" | "free" | undefined): string {
-  const native = isNativeApp();
+  const native = isNativeApp() || !WEB_SATIS_ACIK;
   if (reason === "free") {
     return native
       ? tt({ tr: "Bu bölge için yeni arama yapılamıyor. Daha önce aranmış bölgeler yine görünür.", en: "New searches aren't available for this area. Previously searched areas still show." })

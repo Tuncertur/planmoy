@@ -123,6 +123,8 @@ export interface CheckoutDeps {
   /** "sandbox" | "production"; başka/boş değer -> null (fail-closed). */
   environment: "sandbox" | "production" | null;
   hasApiKey: boolean;
+  /** Satış kapısı (salesOpenFromEnv). false -> yeni ödeme ve plan değişikliği başlatılmaz. */
+  salesOpen: boolean;
   /** Sandbox'ta yalnızca izinli test kullanıcıları (paddle-core userAllowedFor). */
   userAllowed(userId: string): boolean;
   priceFor(plan: PaidTier): string | undefined;
@@ -140,11 +142,19 @@ export interface CheckoutResult {
   body: Record<string, unknown>;
 }
 
+/** Gerçek ödemede satış YALNIZ WEB_SALES_OPEN tam olarak "true" ise açıktır; tanımsız/başka değer = kapalı (fail-closed).
+ *  Sandbox gerçek para almaz ve zaten izinli test kullanıcılarıyla sınırlıdır; kapı onu etkilemez. */
+export function salesOpenFromEnv(environment: CheckoutDeps["environment"], value: string | undefined): boolean {
+  return environment === "sandbox" || value === "true";
+}
+
 const refuse = (reason: string, extra: Record<string, unknown> = {}): CheckoutResult => ({ status: 200, body: { ok: false, reason, ...extra } });
 
 export async function handleCheckout(deps: CheckoutDeps, userId: string, planInput: unknown): Promise<CheckoutResult> {
   const plan = typeof planInput === "string" && (PAID_TIERS as string[]).includes(planInput) ? (planInput as PaidTier) : null;
   if (!plan) return { status: 400, body: { ok: false, reason: "invalid-plan" } };
+
+  if (!deps.salesOpen) return refuse("sales-closed"); // istemciden bağımsız: eski sekme de ödeme başlatamaz
 
   const priceId = deps.priceFor(plan);
   if (!deps.hasApiKey || !priceId || !deps.environment) return refuse("not-configured"); // fail-closed: ortam belirsizse canlıya düşme

@@ -12,13 +12,14 @@
 // Gerekli Supabase secrets (yoksa fonksiyon "not-configured" döner, canlıya sessizce düşmez):
 //   PADDLE_API_KEY, PADDLE_ENVIRONMENT ("sandbox" | "production"),
 //   PADDLE_PRICE_PERSONAL, PADDLE_PRICE_SOLO, PADDLE_PRICE_STUDIO
+// Satış kapısı: production'da WEB_SALES_OPEN=true değilse "sales-closed" döner, Paddle'a hiç gidilmez.
 // Sandbox izolasyonu: PADDLE_ENVIRONMENT=sandbox iken yalnızca SANDBOX_TEST_USER_IDS listesindeki kullanıcılar ödeme açabilir (fail-closed).
 // Gerekli tablolar/sütunlar: checkout_locks (0027), subscriptions.pending_plan* (0029).
 
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { isRetiredPrice, parseUserAllowlist, paddleConfigFromEnv, userAllowedFor } from "../_shared/paddle-core.ts";
-import { handleCheckout, PRICE_ENV, type CheckoutDeps, type ExistingSub, type Lock, type LockStore, type PaddleApi } from "./logic.ts";
+import { handleCheckout, PRICE_ENV, salesOpenFromEnv, type CheckoutDeps, type ExistingSub, type Lock, type LockStore, type PaddleApi } from "./logic.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -131,6 +132,7 @@ serve(async (req) => {
     now: () => Date.now(),
     environment,
     hasApiKey: apiKey.length > 0,
+    salesOpen: salesOpenFromEnv(environment, Deno.env.get("WEB_SALES_OPEN")),
     userAllowed: (id) => userAllowedFor(environment, parseUserAllowlist(Deno.env.get("SANDBOX_TEST_USER_IDS")), id),
     // Emekli fiyat (ör. Personal $1.99) yeni satın almada asla kullanılmaz: tanımsız say (not-configured).
     priceFor: (plan) => { const p = Deno.env.get(PRICE_ENV[plan]) || undefined; return isRetiredPrice(p) ? undefined : p; },

@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  claimLock, decideCheckout, handleCheckout, LOCK_INFLIGHT_MS, LOCK_PENDING_MS,
+  claimLock, decideCheckout, handleCheckout, salesOpenFromEnv, LOCK_INFLIGHT_MS, LOCK_PENDING_MS,
   type CheckoutDeps, type ExistingSub, type Lock, type LockStore, type PaidTier,
 } from "./logic.ts";
 
@@ -90,7 +90,7 @@ test("claimLock: devralma yarışı kaybedilirse 'busy' (çift işlem yok)", asy
 function build(o: {
   existing?: ExistingSub | null; env?: "sandbox" | "production" | null; apiKey?: boolean; lock?: ReturnType<typeof lockStore>;
   txnStatus?: string | null; liveSub?: { status: string; scheduled_change: unknown; period_end?: string | null } | null; createFails?: boolean; changeFails?: boolean;
-  pendingFails?: boolean; allowed?: boolean;
+  pendingFails?: boolean; allowed?: boolean; salesOpen?: boolean;
 } = {}) {
   const lock = o.lock ?? lockStore();
   const calls: string[] = [];
@@ -99,6 +99,7 @@ function build(o: {
     now: () => NOW,
     environment: o.env === undefined ? "sandbox" : o.env,
     hasApiKey: o.apiKey ?? true,
+    salesOpen: o.salesOpen ?? true,
     priceFor: (p) => PRICES[p],
     getSubscription: async () => (o.existing === undefined ? null : o.existing),
     userAllowed: () => o.allowed ?? true,
@@ -286,4 +287,25 @@ test("Y-G1: ortam ↔ anahtar çelişkisinde giriş yapılandırmasından handle
     assert.equal(r.body.reason, "not-configured", `${env}/${key}`);
     assert.deepEqual(b.calls, []);
   }
+});
+
+test("satış kapalı: yeni ödeme, yükseltme, düşürme ve bekleyen işlem 'sales-closed'; Paddle/kilit/DB'ye dokunulmaz", async () => {
+  const active: ExistingSub = { plan: "solo", status: "active", paddle_subscription_id: "sub_1" };
+  for (const existing of [null, active, { ...active, pending_plan: "personal" }]) {
+    for (const plan of ["personal", "solo", "studio"]) {
+      const b = build({ env: "production", existing, salesOpen: false });
+      b.deps.getSubscription = async () => { throw new Error("DB okunmamalı"); };
+      b.deps.locks.insert = async () => { throw new Error("kilit alınmamalı"); };
+      b.deps.paddle.getTransactionStatus = async () => { throw new Error("Paddle çağrılmamalı"); };
+      assert.deepEqual(await handleCheckout(b.deps, USER, plan), { status: 200, body: { ok: false, reason: "sales-closed" } });
+      assert.deepEqual(b.calls, []);
+    }
+  }
+});
+
+test("satış kapısı fail-closed: production'da yalnız tam 'true' açar; sandbox testleri etkilenmez", () => {
+  for (const v of [undefined, "", "false", "TRUE", "1", " true"]) assert.equal(salesOpenFromEnv("production", v), false, String(v));
+  assert.equal(salesOpenFromEnv("production", "true"), true);
+  assert.equal(salesOpenFromEnv("sandbox", undefined), true);
+  assert.equal(salesOpenFromEnv(null, undefined), false);
 });
