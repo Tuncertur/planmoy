@@ -42,6 +42,10 @@ export function isNativeApp(): boolean {
   }
 }
 
+// Web satışı geçici olarak KAPALI: yeni satın alma ve plan değişikliği başlatılmaz; iptal ve müşteri portalı etkilenmez.
+// Yeniden açmak ayrı onay ister.
+export const WEB_SATIS_ACIK: boolean = false;
+
 export function isPaddleConfigured(): boolean {
   return Boolean(CLIENT_TOKEN) && ENV_CONSISTENT;
 }
@@ -79,6 +83,7 @@ export async function openPaddleCheckout(
   scheduled?: boolean; effectiveAt?: string; pendingCleared?: boolean;
 }> {
   if (isNativeApp()) return { ok: false, reason: "store-billing-required" };
+  if (!WEB_SATIS_ACIK) return { ok: false, reason: "sales-closed" }; // sunucuya hiç gidilmez
   if (!CLIENT_TOKEN) return { ok: false, reason: "not-configured" };
   if (!ENV_CONSISTENT) return { ok: false, reason: "environment-mismatch" };
   const { data, error } = await supabase.functions.invoke("create-checkout", { body: { plan } });

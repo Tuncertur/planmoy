@@ -1,7 +1,7 @@
 import { safeHttpUrl } from "../lib/safeUrl";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { isNativeApp } from "../lib/paddle";
+import { isNativeApp, WEB_SATIS_ACIK } from "../lib/paddle";
 import { CreditCard } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { tt, ttf } from "../lib/i18n";
@@ -75,7 +75,7 @@ function SubscriptionCardWeb() {
         {msg && <p role="status" style={{ color: msg.ok ? "#15803d" : "#b91c1c" }}>{msg.text}</p>}
       </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <Link className="secondary-button" to="/pricing">{paid ? tt({ tr: "Planı değiştir", en: "Change plan" }) : tt({ tr: "Plan seç", en: "Choose a plan" })}</Link>
+        {WEB_SATIS_ACIK && <Link className="secondary-button" to="/pricing">{paid ? tt({ tr: "Planı değiştir", en: "Change plan" }) : tt({ tr: "Plan seç", en: "Choose a plan" })}</Link>}
         {paid && <button className="secondary-button" disabled={busy} onClick={() => act("portal")}>{tt({ tr: "Ödeme yöntemi ve faturalar", en: "Payment method & invoices" })}</button>}
         {paid && !cancelling && <button className="secondary-button" disabled={busy} onClick={() => { if (window.confirm(tt({ tr: "Abonelik dönem sonunda iptal edilsin mi?", en: "Cancel the subscription at the end of the period?" }))) void act("cancel"); }}>{tt({ tr: "Dönem sonunda iptal et", en: "Cancel at period end" })}</button>}
         {paid && cancelling && <button className="secondary-button" disabled={busy} onClick={() => act("resume")}>{tt({ tr: "İptali geri al", en: "Undo cancellation" })}</button>}

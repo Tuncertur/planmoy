@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { ArrowRight, Building2, Check, Clock3, ShieldCheck, Sparkles, UserRound } from "lucide-react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
-import { tt, ttf } from "../lib/i18n";
+import { tt, ttf, type Dict } from "../lib/i18n";
 import { useSession } from "../lib/useSession";
-import { isNativeApp, openPaddleCheckout } from "../lib/paddle";
+import { isNativeApp, openPaddleCheckout, WEB_SATIS_ACIK } from "../lib/paddle";
 
 // FireVibe'ın gerçek src/routes/pricing.tsx dosyasından taşınmıştır.
 //
@@ -11,60 +11,72 @@ import { isNativeApp, openPaddleCheckout } from "../lib/paddle";
 // ile bağlı (bkz. ../lib/paddle.ts). Fiyat ID'leri ortam değişkenlerinden
 // okunur, uydurulmadı — doldurulmadıkları sürece ilgili plan butonu "yakında"
 // durumunda kalır ve checkout açmaz.
+//
+// 02.01.2027: web satışı kapalı (WEB_SATIS_ACIK, ../lib/paddle.ts). AI kotası satırları kaldırıldı; AI özellikleri
+// yeniden sunulmadan geri konmaz. Açıklamalar Dict olarak tutulur ve çizim anında çevrilir (modül yüklenirken
+// çevrilince İngilizce sayfada Türkçe kalıyordu).
 
 type PlanSlug = "personal" | "solo" | "studio";
-type Plan = { slug?: PlanSlug; name: string; price: string; description: string; features: { tr: string; en: string }[]; icon: React.ReactNode; featured?: boolean };
+type Plan = { slug?: PlanSlug; name: string; price: string; description: Dict; features: { tr: string; en: string }[]; icon: React.ReactNode; featured?: boolean };
 
 const plans: Plan[] = [
   {
     name: "Free start",
     price: "$0",
-    description: tt({ tr: "Temel planlama ücretsiz · ödeme yok", en: "Core planning is free · no payment" }),
+    description: { tr: "Temel planlama ücretsiz · ödeme yok", en: "Core planning is free · no payment" },
     icon: <Clock3 size={20} />,
     features: [
       { tr: "Temel takvim ve randevu akışı", en: "Core calendar and booking flow" },
       { tr: "Kişisel veya işletme alanı", en: "Personal or business space" },
-      { tr: "AI özellikleri ücretli planlarda", en: "AI features on paid plans" },
     ],
   },
   {
     slug: "personal",
     name: "Personal",
     price: "$2.99",
-    description: tt({ tr: "Kişisel planlama için hafif ve güçlü.", en: "Lightweight and powerful personal planning." }),
+    description: { tr: "Kişisel planlama için hafif ve güçlü.", en: "Lightweight and powerful personal planning." },
     icon: <UserRound size={20} />,
     features: [
       { tr: "Sınırsız kişisel randevu ve görev", en: "Unlimited personal appointments and tasks" },
       { tr: "Akıllı hatırlatıcılar ve hızlı destek", en: "Smart reminders and fast assistance" },
-      { tr: "200 AI sorgusu / ay", en: "200 AI queries / month" },
     ],
   },
   {
     slug: "solo",
     name: "Solo",
     price: "$4.99",
-    description: tt({ tr: "Tek kişilik hizmet işletmeleri için.", en: "For one-person service businesses." }),
+    description: { tr: "Tek kişilik hizmet işletmeleri için.", en: "For one-person service businesses." },
     icon: <Sparkles size={20} />,
     featured: true,
     features: [
       { tr: "Tek kişi işletmesi için online rezervasyon", en: "Online booking for one-person businesses" },
       { tr: "Müşteri notları ve otomatik hatırlatmalar", en: "Client notes and automated reminders" },
-      { tr: "500 AI sorgusu / ay", en: "500 AI queries / month" },
     ],
   },
   {
     slug: "studio",
     name: "Studio",
     price: "$12.99",
-    description: tt({ tr: "Büyüyen ekipler için hızlı çalışma alanı.", en: "A fast workspace for growing teams." }),
+    description: { tr: "Büyüyen ekipler için hızlı çalışma alanı.", en: "A fast workspace for growing teams." },
     icon: <Building2 size={20} />,
     features: [
       { tr: "Solo planındaki tüm özellikler", en: "Everything in Solo" },
       { tr: "Hizmet, müşteri ve yoğunluk görünümü", en: "Services, clients and capacity view" },
-      { tr: "1.000 AI sorgusu / ay", en: "1,000 AI queries / month" },
     ],
   },
 ];
+
+const SALES_CLOSED_LABEL = () => tt({ tr: "Şu an satışta değil", en: "Not on sale right now", de: "Derzeit nicht erhältlich", fr: "Pas en vente pour le moment", es: "No está a la venta por ahora", ar: "غير معروضة للبيع حاليًا", ru: "Сейчас не продаётся", zh: "目前不出售" });
+const SALES_CLOSED_NOTE = () => tt({
+  tr: "Ücretli planlar şu an satışta değil, ödeme alınmıyor. Ücretsiz planı kullanmaya devam edebilirsin.",
+  en: "Paid plans are not on sale right now and no payment is taken. You can keep using the free plan.",
+  de: "Kostenpflichtige Pläne sind derzeit nicht erhältlich, es wird keine Zahlung eingezogen. Du kannst den kostenlosen Plan weiter nutzen.",
+  fr: "Les forfaits payants ne sont pas en vente pour le moment et aucun paiement n'est prélevé. Vous pouvez continuer à utiliser le forfait gratuit.",
+  es: "Los planes de pago no están a la venta por ahora y no se cobra nada. Puedes seguir usando el plan gratuito.",
+  ar: "الخطط المدفوعة غير معروضة للبيع حاليًا ولا يتم تحصيل أي دفعة. يمكنك الاستمرار في استخدام الخطة المجانية.",
+  ru: "Платные тарифы сейчас не продаются, оплата не взимается. Вы можете продолжать пользоваться бесплатным тарифом.",
+  zh: "付费套餐目前不出售，不会收取任何费用。你可以继续使用免费套餐。",
+});
 
 // Mağaza uygulamasında fiyat/yükseltme ekranı gösterilmez (Apple 3.1.1 / Play ödeme politikası çözülene kadar).
 export function PricingScreen() {
@@ -156,7 +168,7 @@ function PricingScreenWeb() {
               {plan.featured && <span className="pricing-popular">{tt({ tr: "En iyi başlangıç", en: "Best starting point" })}</span>}
             </div>
             <h2>{plan.name}</h2>
-            <p className="pricing-description">{plan.description}</p>
+            <p className="pricing-description">{tt(plan.description)}</p>
             <div className="pricing-price">
               <strong>{plan.price}</strong>
               <span>{tt({ tr: "aylık", en: "monthly" })}</span>
@@ -169,7 +181,9 @@ function PricingScreenWeb() {
                 </li>
               ))}
             </ul>
-            {plan.slug ? (
+            {plan.slug && !WEB_SATIS_ACIK ? (
+              <span className="pricing-cta pricing-cta-closed">{SALES_CLOSED_LABEL()}</span>
+            ) : plan.slug ? (
               <button type="button" className="pricing-cta" onClick={() => handlePlanClick(plan)}>
                 {tt({ tr: "Bu planla başla", en: "Start with this plan" })}
                 <ArrowRight size={15} />
@@ -196,17 +210,9 @@ function PricingScreenWeb() {
         </p>
       )}
 
-      <section className="pricing-ai-note">
-        <Sparkles size={18} />
-        <div>
-          <strong>{tt({ tr: "AI sorgusu", en: "AI queries" })}</strong>
-          <p>{tt({ tr: "Her AI sorgusu planındaki kotadan düşer.", en: "Every AI query uses your plan allowance." })}</p>
-        </div>
-      </section>
-
       <p className="pricing-note">
         <b>{tt({ tr: "Kotalar ve farklar: ", en: "Limits and differences: " })}</b>
-        {tt({
+        {!WEB_SATIS_ACIK ? SALES_CLOSED_NOTE() : tt({
           tr: "Ödeme Paddle üzerinden güvenle alınır. Kartına sadece seçtiğin planın ücreti yansıtılır.",
           en: "Payments are securely processed via Paddle. Only your chosen plan's price is charged to your card.",
         })}{" "}
