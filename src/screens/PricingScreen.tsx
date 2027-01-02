@@ -68,14 +68,14 @@ const plans: Plan[] = [
 
 const SALES_CLOSED_LABEL = () => tt({ tr: "Şu an satışta değil", en: "Not on sale right now", de: "Derzeit nicht erhältlich", fr: "Pas en vente pour le moment", es: "No está a la venta por ahora", ar: "غير معروضة للبيع حاليًا", ru: "Сейчас не продаётся", zh: "目前不出售" });
 const SALES_CLOSED_NOTE = () => tt({
-  tr: "Ücretli planlar şu an satışta değil, ödeme alınmıyor. Ücretsiz planı kullanmaya devam edebilirsin.",
-  en: "Paid plans are not on sale right now and no payment is taken. You can keep using the free plan.",
-  de: "Kostenpflichtige Pläne sind derzeit nicht erhältlich, es wird keine Zahlung eingezogen. Du kannst den kostenlosen Plan weiter nutzen.",
-  fr: "Les forfaits payants ne sont pas en vente pour le moment et aucun paiement n'est prélevé. Vous pouvez continuer à utiliser le forfait gratuit.",
-  es: "Los planes de pago no están a la venta por ahora y no se cobra nada. Puedes seguir usando el plan gratuito.",
-  ar: "الخطط المدفوعة غير معروضة للبيع حاليًا ولا يتم تحصيل أي دفعة. يمكنك الاستمرار في استخدام الخطة المجانية.",
-  ru: "Платные тарифы сейчас не продаются, оплата не взимается. Вы можете продолжать пользоваться бесплатным тарифом.",
-  zh: "付费套餐目前不出售，不会收取任何费用。你可以继续使用免费套餐。",
+  tr: "Ücretli planlar şu an satışta değil, yeni ödeme alınmıyor. Ücretsiz planı kullanmaya devam edebilirsin.",
+  en: "Paid plans are not on sale right now and no new payments are taken. You can keep using the free plan.",
+  de: "Kostenpflichtige Pläne sind derzeit nicht erhältlich, es werden keine neuen Zahlungen angenommen. Du kannst den kostenlosen Plan weiter nutzen.",
+  fr: "Les forfaits payants ne sont pas en vente pour le moment et aucun nouveau paiement n'est accepté. Vous pouvez continuer à utiliser le forfait gratuit.",
+  es: "Los planes de pago no están a la venta por ahora y no se aceptan pagos nuevos. Puedes seguir usando el plan gratuito.",
+  ar: "الخطط المدفوعة غير معروضة للبيع حاليًا ولا يتم قبول مدفوعات جديدة. يمكنك الاستمرار في استخدام الخطة المجانية.",
+  ru: "Платные тарифы сейчас не продаются, новые платежи не принимаются. Вы можете продолжать пользоваться бесплатным тарифом.",
+  zh: "付费套餐目前不出售，不接受新的付款。你可以继续使用免费套餐。",
 });
 
 // Mağaza uygulamasında fiyat/yükseltme ekranı gösterilmez (Apple 3.1.1 / Play ödeme politikası çözülene kadar).

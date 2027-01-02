@@ -14,7 +14,8 @@ test("web satışı kapalı: anahtar false ve sunucu çağrısından önce denet
 
 test("fiyat sayfası: ücretli planda satın alma düğmesi kapıya bağlı, AI kotası vaadi yok", () => {
   const src = oku("src/screens/PricingScreen.tsx");
-  assert.ok(src.indexOf("plan.slug && !WEB_SATIS_ACIK ?") < src.indexOf("handlePlanClick(plan)}>"));
+  const kapi = src.indexOf("plan.slug && !WEB_SATIS_ACIK ?");
+  assert.ok(kapi > 0 && kapi < src.indexOf("handlePlanClick(plan)}>"), "satın alma düğmesi kapıdan sonra gelmeli");
   assert.doesNotMatch(src.replace(/^\s*\/\/.*$/gm, ""), /AI (sorgu|quer|özellik|feature)/i);
 });
 
