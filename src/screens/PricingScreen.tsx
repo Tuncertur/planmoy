@@ -120,6 +120,7 @@ function PricingScreenWeb() {
     }
     if (!result.ok) {
       const messages: Record<string, string> = {
+        "sales-closed": SALES_CLOSED_NOTE(),
         "store-billing-required": tt({ tr: "Bu uygulamada satın alma şu an kapalı.", en: "Purchasing is currently unavailable in this app." }),
         "environment-mismatch": tt({ tr: "Ödeme sistemi şu an güvenli şekilde açılamıyor (ortam uyuşmazlığı). Hiçbir ücret alınmadı.", en: "Payments can't be opened safely right now (environment mismatch). You were not charged." }),
         "environment-unknown": tt({ tr: "Ödeme sistemi şu an güvenli şekilde açılamıyor. Hiçbir ücret alınmadı; biraz sonra tekrar dene.", en: "Payments can't be opened safely right now. You were not charged; please try again later." }),
