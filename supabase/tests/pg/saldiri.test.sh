@@ -95,6 +95,13 @@ SQL
 ok "tohum: U1 kendi mesajini gorur" "$(A $U1 "select body from appointment_messages where id='f2000000-0000-4000-8000-000000000002'")"
 ok "tohum: U1 kendi randevusunu gorur" "$(A $U1 "select customer_name from appointments where id='a1000000-0000-4000-8000-000000000001'")"
 isblocked "U1 kendi mesajini kurbanin konusmasina TASIYAMAZ (UPDATE appointment_id)" "$(A $U1 "update appointment_messages set appointment_id='a2000000-0000-4000-8000-000000000002' where id='f2000000-0000-4000-8000-000000000002'")"
+isblocked "U1 mesajinin randevusunu degistiremez (0042)" "$(A $U1 "update appointment_messages set appointment_id='a2000000-0000-4000-8000-000000000002'")"
+isblocked "U1 mesajinin yazarini degistiremez (0042)" "$(A $U1 "update appointment_messages set author_id='$U2'")"
+isblocked "U1 mesajinin tarihini degistiremez (0042)" "$(A $U1 "update appointment_messages set created_at=now()-interval '1 year'")"
+okw "mesru: yazar kendi mesajinin metnini duzeltir (0042 regresyon)" "$(A $U1 "update appointment_messages set body='duzeltildi' where id='f2000000-0000-4000-8000-000000000002'")"
+assert_eq "kurbanin konusmasinda yalniz kendi mesaji var (0042)" "1" "$(q "select count(*) from appointment_messages where appointment_id='a2000000-0000-4000-8000-000000000002'")"
+r=$(P -d t -c "update appointment_messages set appointment_id='a2000000-0000-4000-8000-000000000002' where id='f2000000-0000-4000-8000-000000000002'" 2>&1 | grep -o 'message_link_immutable')
+assert_eq "baglanti kurali tablo sahibi icin de gecerli (0042)" "message_link_immutable" "$r"
 isblocked "U1 kendi randevusunu kurbana ATAYAMAZ (owner_id degistirme)" "$(A $U1 "update appointments set owner_id='$U2' where id='a1000000-0000-4000-8000-000000000001'")"
 isblocked "isletme sahibi kurban adina randevu EKLEYEMEZ (owner_id=kurban)" "$(A $U1 "insert into appointments(business_id,professional_id,service_id,owner_id,customer_name,customer_email,starts_at,ends_at,status) values ('b1000000-0000-4000-8000-000000000001','c1000000-0000-4000-8000-000000000001','d1000000-0000-4000-8000-000000000001','$U2','sahte','p@x',now()+interval '9 day',now()+interval '9 day 1 hour','pending')")"
 okw "isletme sahibi kendi randevusunun durumunu degistirebilir (mesru)" "$(A $U1 "update appointments set status='confirmed' where id='a1000000-0000-4000-8000-000000000001'")"
